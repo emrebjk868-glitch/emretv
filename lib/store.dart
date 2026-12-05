@@ -23,8 +23,20 @@ class Store {
       key: 'account',
       value: jsonEncode({'s': x.server, 'u': x.user, 'p': x.pass}));
 
+  static Future<String?> tmdbKey() async {
+    try {
+      return await _secure.read(key: 'tmdb');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> saveTmdbKey(String k) =>
+      _secure.write(key: 'tmdb', value: k);
+  static Future<void> clearTmdbKey() => _secure.delete(key: 'tmdb');
+
   static Future<void> logout() async {
-    await _secure.deleteAll();
+    await _secure.delete(key: 'account');
     await prefs.clear();
   }
 

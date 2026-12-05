@@ -7,7 +7,9 @@ class Item {
   final String id, name, icon, ext;
   final Kind kind;
   final int added;
-  Item(this.id, this.name, this.icon, this.ext, this.kind, [this.added = 0]);
+  final double rating;
+  Item(this.id, this.name, this.icon, this.ext, this.kind,
+      [this.added = 0, this.rating = 0]);
   Map<String, dynamic> toJson() =>
       {
         'id': id,
@@ -15,11 +17,12 @@ class Item {
         'icon': icon,
         'ext': ext,
         'kind': kind.index,
-        'added': added
+        'added': added,
+        'rating': rating
       };
   factory Item.fromJson(Map<String, dynamic> j) => Item(
       j['id'], j['name'], j['icon'], j['ext'], Kind.values[j['kind']],
-      j['added'] ?? 0);
+      j['added'] ?? 0, ((j['rating'] ?? 0) as num).toDouble());
   String get key => '${kind.name}_$id';
 
   /// "Sırlar | 2026 | 5.2 |" -> "Sırlar"
@@ -94,12 +97,23 @@ class Xtream {
             k,
             int.tryParse(
                     '${k == Kind.series ? e['last_modified'] : e['added']}') ??
-                0))
+                0,
+            double.tryParse('${e['rating'] ?? ''}') ?? 0))
         .toList();
   }
 
-  Future<List<Item>> newest(Kind k) async {
-    final l = await items(k);
+  Future<List<Item>> newest(Kind k) async => newestOf(await items(k));
+
+  /// En yüksek puanlı 5 (posterli, tekrarsız)
+  static List<Item> topOf(List<Item> src) {
+    final l = src.where((e) => e.icon.isNotEmpty && e.rating > 0).toList();
+    l.sort((a, b) => b.rating.compareTo(a.rating));
+    final seen = <String>{};
+    return l.where((i) => seen.add(i.title.toLowerCase())).take(5).toList();
+  }
+
+  static List<Item> newestOf(List<Item> l) {
+    l = List.of(l);
     l.sort((a, b) => b.added.compareTo(a.added));
     // Aynı yapımın farklı kopyaları tek görünsün
     final seen = <String>{};

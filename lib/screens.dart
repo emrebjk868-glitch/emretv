@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'discover.dart';
 import 'posters.dart';
 import 'store.dart';
 
@@ -81,7 +82,7 @@ class _HomeState extends State<HomeScreen> {
       c, MaterialPageRoute(builder: (_) => SearchScreen(widget.x)));
   @override
   Widget build(BuildContext context) {
-    const titles = ['Yeni Eklenenler', 'Canlı TV', 'Filmler', 'Diziler', 'Favoriler'];
+    const titles = ['Yeni Eklenenler', 'Canlı TV', 'Filmler', 'Diziler', 'Favoriler', 'Keşfet'];
     return Scaffold(
       appBar: AppBar(title: Text(titles[tab]), actions: [
         IconButton(
@@ -101,7 +102,9 @@ class _HomeState extends State<HomeScreen> {
                   MaterialPageRoute(builder: (_) => const LoginScreen()));
             })
       ]),
-      body: tab == 0
+      body: tab == 5
+          ? const DiscoverScreen()
+          : tab == 0
           ? NewScreen(widget.x)
           : tab < 4
               ? CategoryList(widget.x, Kind.values[tab - 1], key: ValueKey(tab))
@@ -116,6 +119,7 @@ class _HomeState extends State<HomeScreen> {
             NavigationDestination(icon: Icon(Icons.movie), label: 'Film'),
             NavigationDestination(icon: Icon(Icons.video_library), label: 'Dizi'),
             NavigationDestination(icon: Icon(Icons.star), label: 'Favori'),
+            NavigationDestination(icon: Icon(Icons.explore), label: 'Keşfet'),
           ]),
     );
   }

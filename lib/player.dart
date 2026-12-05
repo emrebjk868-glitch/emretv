@@ -19,7 +19,10 @@ class PlayerScreen extends StatefulWidget {
 class _PlayerState extends State<PlayerScreen> {
   final player = Player();
   late final controller = VideoController(player);
-  StreamSubscription? sub;
+  StreamSubscription? sub, qualitySub;
+  Timer? qualityTimer;
+  String quality = '';
+  bool showQuality = false;
   bool ready = false, closed = false;
 
   static const fits = [BoxFit.contain, BoxFit.cover, BoxFit.fill];
@@ -32,6 +35,21 @@ class _PlayerState extends State<PlayerScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
+  }
+
+  void watchQuality() {
+    var shown = false;
+    qualitySub = player.stream.height.listen((h) {
+      if (shown || h == null || h <= 0 || !mounted) return;
+      shown = true;
+      setState(() {
+        quality = h >= 2100 ? '4K' : '${h}p';
+        showQuality = true;
+      });
+      qualityTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => showQuality = false);
+      });
+    });
   }
 
   void nextFit() {
@@ -78,6 +96,7 @@ class _PlayerState extends State<PlayerScreen> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight
     ]);
+    watchQuality();
     start();
   }
 
@@ -118,6 +137,8 @@ class _PlayerState extends State<PlayerScreen> {
     persist();
     closed = true;
     sub?.cancel();
+    qualitySub?.cancel();
+    qualityTimer?.cancel();
     player.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([]);
@@ -193,9 +214,29 @@ class _PlayerState extends State<PlayerScreen> {
         body: MaterialVideoControlsTheme(
             normal: bar,
             fullscreen: bar,
-            child: Video(
-                key: ValueKey(fit),
-                controller: controller,
-                fit: fits[fit])));
+            child: Stack(children: [
+              Positioned.fill(
+                  child: Video(
+                      key: ValueKey(fit),
+                      controller: controller,
+                      fit: fits[fit])),
+              Positioned(
+                  left: 16,
+                  top: 64,
+                  child: IgnorePointer(
+                      child: AnimatedOpacity(
+                          opacity: showQuality ? 1 : 0,
+                          duration: const Duration(milliseconds: 300),
+                          child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(8)),
+                              child: Text(quality,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold)))))),
+            ])));
   }
 }

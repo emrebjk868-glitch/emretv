@@ -89,11 +89,15 @@ class NewScreen extends StatefulWidget {
 }
 
 class _NewState extends State<NewScreen> {
-  late Future<List<Item>> movies = widget.x.newest(Kind.movie);
+  late Future<List<Item>> allMovies = widget.x.items(Kind.movie);
+  late Future<List<Item>> movies = allMovies.then(Xtream.newestOf);
+  late Future<List<Item>> top = allMovies.then(Xtream.topOf);
   late Future<List<Item>> series = widget.x.newest(Kind.series);
 
   void refresh() => setState(() {
-        movies = widget.x.newest(Kind.movie);
+        allMovies = widget.x.items(Kind.movie);
+        movies = allMovies.then(Xtream.newestOf);
+        top = allMovies.then(Xtream.topOf);
         series = widget.x.newest(Kind.series);
       });
 
@@ -210,6 +214,8 @@ class _NewState extends State<NewScreen> {
               onPressed: refresh,
               icon: const Icon(Icons.refresh),
               label: const Text('Güncelle'))),
+      title('En beğenilen 5 film'),
+      remote(top),
       if (recent.isNotEmpty) ...[
         Row(children: [
           Expanded(child: title('İzlemeye devam et')),
