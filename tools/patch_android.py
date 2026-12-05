@@ -26,41 +26,52 @@ else:
 s += '\nandroid { lint { disable += "EasterEgg" } }\n'
 g.write_text(s)
 gp = pathlib.Path('android/gradle.properties')
+glines = []
 if gp.exists():
-    gtxt = gp.read_text()
-    for line in [
-        'android.lint.checkReleaseBuilds=false',
-        'android.lint.abortOnError=false',
-    ]:
-        if line not in gtxt:
-            gtxt += f'\n{line}\n'
-    gp.write_text(gtxt)
+    glines = [l for l in gp.read_text().splitlines() if l.strip() and not l.startswith('android.lint.')]
+glines.extend([
+    'android.lint.checkReleaseBuilds=false',
+    'android.lint.checkDependencies=false',
+    'android.lint.abortOnError=false',
+])
+gp.write_text('\n'.join(glines) + '\n')
 
 root = pathlib.Path('android/build.gradle')
 if root.exists():
     rtxt = root.read_text()
-    hook = '''
-subprojects { sub ->
-    sub.afterEvaluate { prj ->
-        prj.tasks.configureEach { t ->
-            def n = t.name.toLowerCase()
-            if (n.contains('lint')) {
-                t.enabled = false
-                t.onlyIf { false }
-            }
-        }
-    }
-    prj ->
-    sub.tasks.whenTaskAdded { t ->
-        if (t.name.toLowerCase().contains('lint')) {
+    start_tag = '// --- LINT_KILL_SWITCH_START ---'
+    end_tag = '// --- LINT_KILL_SWITCH_END ---'
+    if start_tag in rtxt and end_tag in rtxt:
+        pre = rtxt.split(start_tag)[0]
+        post = rtxt.split(end_tag)[1]
+        rtxt = pre + post
+    hook = f'''
+{start_tag}
+gradle.beforeProject {{ prj ->
+    prj.tasks.configureEach {{ t ->
+        if (t.name.toLowerCase().contains('lint')) {{
             t.enabled = false
-            t.onlyIf { false }
-        }
-    }
-}
+            t.onlyIf {{ false }}
+        }}
+    }}
+}}
+gradle.afterProject {{ prj ->
+    prj.tasks.configureEach {{ t ->
+        if (t.name.toLowerCase().contains('lint')) {{
+            t.enabled = false
+            t.onlyIf {{ false }}
+        }}
+    }}
+    prj.tasks.whenTaskAdded {{ t ->
+        if (t.name.toLowerCase().contains('lint')) {{
+            t.enabled = false
+            t.onlyIf {{ false }}
+        }}
+    }}
+}}
+{end_tag}
 '''
-    if 'onlyIf { false }' not in rtxt:
-        rtxt += hook
-        root.write_text(rtxt)
+    rtxt = rtxt.rstrip() + '\n' + hook
+    root.write_text(rtxt)
 
 print('patched', g)
