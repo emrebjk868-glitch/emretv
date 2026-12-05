@@ -26,3 +26,4 @@ else:
 s += '\nandroid { lint { disable += "EasterEgg" } }\n'
 g.write_text(s)
 print('patched', g)
+print('patched', g)
