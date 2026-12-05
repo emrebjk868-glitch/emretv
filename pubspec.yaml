@@ -18,12 +18,10 @@ dependencies:
   media_kit_libs_video: ^1.0.5
   url_launcher: ^6.3.0
   flutter_local_notifications: ^17.2.4
-  workmanager: 0.5.2
+  workmanager: any
 
 flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
 
-dependency_overrides:
-  package_info_plus: 8.0.2
