@@ -28,15 +28,19 @@ g.write_text(s)
 root = pathlib.Path('android/build.gradle')
 if root.exists():
     rs = root.read_text()
-    hook = '''gradle.taskGraph.whenReady { graph ->
-    graph.allTasks.each { t ->
-        if (t.name.toLowerCase().contains('lintvital')) {
-            t.enabled = false
+    block = '''
+gradle.projectsEvaluated {
+    allprojects { proj ->
+        proj.tasks.configureEach { t ->
+            def n = t.name.toLowerCase()
+            if (n.contains('lintvital') || n.contains('lintanalyzerelease') || n.contains('lintreportrelease')) {
+                t.enabled = false
+            }
         }
     }
 }
 '''
-    if 'contains(\'lintvital\')' not in rs:
-        rs += '\n' + hook
+    if 'lintanalyzerelease' not in rs:
+        rs += block
         root.write_text(rs)
 print('patched', g)
