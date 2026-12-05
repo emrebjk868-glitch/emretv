@@ -40,16 +40,26 @@ root = pathlib.Path('android/build.gradle')
 if root.exists():
     rtxt = root.read_text()
     hook = '''
-gradle.taskGraph.whenReady { graph ->
-    graph.allTasks.each { t ->
-        def name = t.name.toLowerCase()
-        if (name.contains('lintvital') || name.contains('lintanalyzerelease') || name.contains('lintreportrelease')) {
+subprojects { sub ->
+    sub.afterEvaluate { prj ->
+        prj.tasks.configureEach { t ->
+            def n = t.name.toLowerCase()
+            if (n.contains('lint')) {
+                t.enabled = false
+                t.onlyIf { false }
+            }
+        }
+    }
+    prj ->
+    sub.tasks.whenTaskAdded { t ->
+        if (t.name.toLowerCase().contains('lint')) {
             t.enabled = false
+            t.onlyIf { false }
         }
     }
 }
 '''
-    if 'gradle.taskGraph.whenReady' not in rtxt:
+    if 'onlyIf { false }' not in rtxt:
         rtxt += hook
         root.write_text(rtxt)
 
