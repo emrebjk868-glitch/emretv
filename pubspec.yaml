@@ -15,3 +15,7 @@ dependencies:
   media_kit_libs_video: ^1.0.5
 flutter:
   uses-material-design: true
+
+dependency_overrides:
+  wakelock_plus: 1.2.8
+  package_info_plus: 8.1.2
