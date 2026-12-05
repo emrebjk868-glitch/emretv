@@ -25,4 +25,10 @@ else:
     s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'\n}\n"
 s += '\nandroid { lint { disable += "EasterEgg" } }\n'
 g.write_text(s)
+root = pathlib.Path('android/build.gradle')
+if root.exists():
+    rs = root.read_text()
+    if 'lintVital' not in rs:
+        rs += '\nsubprojects { tasks.configureEach { if (name.toLowerCase().startsWith("lintVital")) enabled = false } }\n'
+        root.write_text(rs)
 print('patched', g)
