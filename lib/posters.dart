@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'tmdb.dart';
 import 'player.dart';
 import 'store.dart';
 
@@ -22,15 +25,39 @@ class Poster extends StatelessWidget {
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox.expand(
-                      child: item.icon.isEmpty
-                          ? empty
-                          : Image.network(item.icon,
-                              fit: BoxFit.cover,
-                              cacheWidth: 360,
-                              errorBuilder: (_, __, ___) => empty)))),
+              child: Container(
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Colors.black54,
+                            blurRadius: 8,
+                            offset: Offset(0, 3))
+                      ]),
+                  child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Stack(fit: StackFit.expand, children: [
+                        item.icon.isEmpty
+                            ? empty
+                            : Image.network(item.icon,
+                                fit: BoxFit.cover,
+                                cacheWidth: 360,
+                                errorBuilder: (_, __, ___) => empty),
+                        if (item.rating > 0)
+                          Positioned(
+                              top: 6,
+                              left: 6,
+                              child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                      color: const Color(0xE6B71C1C),
+                                      borderRadius: BorderRadius.circular(8)),
+                                  child: Text(item.rating.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700)))),
+                      ])))),
           const SizedBox(height: 4),
           Text(item.title,
               maxLines: 1,
@@ -89,6 +116,52 @@ class NewScreen extends StatefulWidget {
 }
 
 class _NewState extends State<NewScreen> {
+  final pc = PageController();
+  Timer? auto;
+  int page = 0, heroCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    auto = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!pc.hasClients || heroCount < 2) return;
+      pc.animateToPage((page + 1) % heroCount,
+          duration: const Duration(milliseconds: 500), curve: Curves.easeOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    auto?.cancel();
+    pc.dispose();
+    super.dispose();
+  }
+
+  Widget heroes(List<Item> l) {
+    heroCount = l.length;
+    return Column(children: [
+      SizedBox(
+          height: 380,
+          child: PageView.builder(
+              controller: pc,
+              itemCount: l.length,
+              onPageChanged: (p) => setState(() => page = p),
+              itemBuilder: (_, k) => hero(l[k]))),
+      const SizedBox(height: 6),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (var k = 0; k < l.length; k++)
+          AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.all(3),
+              width: k == page ? 18 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                  color: k == page ? Colors.redAccent : Colors.white24,
+                  borderRadius: BorderRadius.circular(3))),
+      ]),
+    ]);
+  }
+
   late Future<List<Item>> allMovies = widget.x.items(Kind.movie);
   late Future<List<Item>> movies = allMovies.then(Xtream.newestOf);
   late Future<List<Item>> top = allMovies.then(Xtream.topOf);
@@ -181,9 +254,30 @@ class _NewState extends State<NewScreen> {
               ]))));
 
   Widget title(String t) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-      child: Text(t,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)));
+      padding: const EdgeInsets.fromLTRB(14, 14, 12, 8),
+      child: Row(children: [
+        Container(
+            width: 4,
+            height: 18,
+            decoration: BoxDecoration(
+                color: Colors.redAccent,
+                borderRadius: BorderRadius.circular(2))),
+        const SizedBox(width: 8),
+        Text(t,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      ]));
+
+  Widget section(String t, Widget child, {Widget? action}) => Container(
+      margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      padding: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white10)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Expanded(child: title(t)), if (action != null) action]),
+        child,
+      ]));
 
   Widget remote(Future<List<Item>> f) => FutureBuilder<List<Item>>(
       future: f,
@@ -205,8 +299,9 @@ class _NewState extends State<NewScreen> {
       FutureBuilder<List<Item>>(
           future: movies,
           builder: (_, s) {
-            final l = (s.data ?? []).where((e) => e.icon.isNotEmpty);
-            return l.isEmpty ? const SizedBox() : hero(l.first);
+            final l =
+                (s.data ?? <Item>[]).where((e) => e.icon.isNotEmpty).take(5).toList();
+            return l.isEmpty ? const SizedBox() : heroes(l);
           }),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -214,24 +309,17 @@ class _NewState extends State<NewScreen> {
               onPressed: refresh,
               icon: const Icon(Icons.refresh),
               label: const Text('Güncelle'))),
-      title('En beğenilen 5 film'),
-      remote(top),
-      if (recent.isNotEmpty) ...[
-        Row(children: [
-          Expanded(child: title('İzlemeye devam et')),
-          TextButton(
-              onPressed: () async {
-                await Store.clearRecent();
-                if (mounted) setState(() {});
-              },
-              child: const Text('Tümünü sil')),
-        ]),
-        strip(recent, removable: true),
-      ],
-      title('Yeni eklenen filmler'),
-      remote(movies),
-      title('Yeni eklenen / güncellenen diziler'),
-      remote(series),
+      section('En beğenilen 5 film', remote(top)),
+      if (recent.isNotEmpty)
+        section('İzlemeye devam et', strip(recent, removable: true),
+            action: TextButton(
+                onPressed: () async {
+                  await Store.clearRecent();
+                  if (mounted) setState(() {});
+                },
+                child: const Text('Tümünü sil'))),
+      section('Yeni eklenen filmler', remote(movies)),
+      section('Yeni eklenen / güncellenen diziler', remote(series)),
       const SizedBox(height: 16),
     ]);
   }
@@ -260,6 +348,29 @@ class _DetailState extends State<DetailScreen> {
     await Navigator.push(context,
         MaterialPageRoute(builder: (_) => PlayerScreen(widget.x.url(i), i)));
     if (mounted) setState(() {});
+  }
+
+  Future<void> trailer() async {
+    String m = '';
+    try {
+      final k = await Store.tmdbKey();
+      if (k == null) {
+        m = 'Fragman için Keşfet sekmesinde TMDB anahtarı gir';
+      } else {
+        final u = await Tmdb(k).trailerByTitle(
+            widget.item.title, widget.item.kind == Kind.series);
+        if (u == null) {
+          m = 'Fragman bulunamadı';
+        } else {
+          await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+        }
+      }
+    } catch (_) {
+      m = 'Fragman açılamadı';
+    }
+    if (m.isNotEmpty && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    }
   }
 
   String time(int s) =>
@@ -299,6 +410,13 @@ class _DetailState extends State<DetailScreen> {
                   onPressed: () => play(i, restart: true),
                   child: const Text('Baştan başlat')),
           ],
+          if (!episode)
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                    onPressed: trailer,
+                    icon: const Icon(Icons.smart_display),
+                    label: const Text('Fragman'))),
           FutureBuilder<Map<String, String>>(
               future: info,
               builder: (_, s) {
@@ -348,14 +466,14 @@ class _DetailState extends State<DetailScreen> {
   }
 }
 
-class SearchScreen extends StatefulWidget {
+class IptvSearchScreen extends StatefulWidget {
   final Xtream x;
-  const SearchScreen(this.x, {super.key});
+  const IptvSearchScreen(this.x, {super.key});
   @override
-  State<SearchScreen> createState() => _GlobalSearchState();
+  State<IptvSearchScreen> createState() => _GlobalSearchState();
 }
 
-class _GlobalSearchState extends State<SearchScreen> {
+class _GlobalSearchState extends State<IptvSearchScreen> {
   late final Future<List<Item>> all = Future.wait(
           [for (final k in Kind.values) widget.x.items(k)])
       .then((l) => l.expand((e) => e).toList());

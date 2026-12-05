@@ -1,9 +1,253 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'api.dart';
+import 'posters.dart';
 import 'store.dart';
 import 'tmdb.dart';
 
+/// IPTV'deki film+dizi listesi (bir kez yüklenir) ve TMDB eşleştirme
+class Library {
+  static Future<List<Item>>? _f;
+  static Future<List<Item>> all(Xtream x) {
+    return _f ??= Future.wait([x.items(Kind.movie), x.items(Kind.series)])
+        .then((l) => l.expand((e) => e).toList())
+        .catchError((e) {
+      _f = null;
+      throw e;
+    });
+  }
+
+  static String norm(String s) => s
+      .replaceAll(RegExp(r'\(\d{4}\)'), '')
+      .replaceAll('İ', 'i')
+      .replaceAll('I', 'i')
+      .toLowerCase()
+      .replaceAll('ı', 'i')
+      .replaceAll('ğ', 'g')
+      .replaceAll('ü', 'u')
+      .replaceAll('ş', 's')
+      .replaceAll('ö', 'o')
+      .replaceAll('ç', 'c')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  static Future<Item?> find(Xtream x, TItem t) async {
+    final l = await all(x);
+    final a = norm(t.title), b = norm(t.orig);
+    final kind = t.tv ? Kind.series : Kind.movie;
+    for (final i in l) {
+      if (i.kind != kind) continue;
+      final n = norm(i.title);
+      if (n.isEmpty) continue;
+      if (n == a || (b.isNotEmpty && n == b)) return i;
+    }
+    return null;
+  }
+}
+
+void showTmdbDetail(BuildContext c, Xtream x, TItem t) =>
+    showModalBottomSheet(
+        context: c,
+        isScrollControlled: true,
+        builder: (_) => _TmdbSheet(x, t));
+
+class _TmdbSheet extends StatefulWidget {
+  final Xtream x;
+  final TItem t;
+  const _TmdbSheet(this.x, this.t);
+  @override
+  State<_TmdbSheet> createState() => _TmdbSheetState();
+}
+
+class _TmdbSheetState extends State<_TmdbSheet> {
+  late final Future<Item?> match = Library.find(widget.x, widget.t);
+  String msg = '';
+  bool busy = false;
+
+  Future<void> trailer() async {
+    setState(() {
+      busy = true;
+      msg = '';
+    });
+    try {
+      final k = await Store.tmdbKey();
+      final u = k == null ? null : await Tmdb(k).trailer(widget.t.id, widget.t.tv);
+      if (u == null) {
+        msg = 'Fragman bulunamadı';
+      } else {
+        await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      msg = 'Fragman açılamadı';
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    return Padding(
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+              Text(t.title,
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(
+                  [
+                    if (t.year.isNotEmpty) t.year,
+                    if (t.rating > 0) '★ ${t.rating.toStringAsFixed(1)}',
+                    t.tv ? 'Dizi' : 'Film'
+                  ].join(' • '),
+                  style: const TextStyle(color: Colors.white60)),
+              const SizedBox(height: 12),
+              Text(t.overview.isEmpty ? 'Özet yok.' : t.overview),
+              const SizedBox(height: 16),
+              FutureBuilder<Item?>(
+                  future: match,
+                  builder: (_, s) {
+                    if (s.connectionState != ConnectionState.done) {
+                      return const LinearProgressIndicator();
+                    }
+                    final m = s.data;
+                    if (m != null) {
+                      return SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                              onPressed: () {
+                                final nav = Navigator.of(context);
+                                nav.pop();
+                                nav.push(MaterialPageRoute(
+                                    builder: (_) => DetailScreen(widget.x, m)));
+                              },
+                              icon: const Icon(Icons.play_arrow),
+                              label: const Text('İzle')));
+                    }
+                    return SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                            onPressed: busy ? null : trailer,
+                            icon: const Icon(Icons.smart_display),
+                            label: const Text('Fragman')));
+                  }),
+              if (msg.isNotEmpty)
+                Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(msg,
+                        style: const TextStyle(color: Colors.white60))),
+            ])));
+  }
+}
+
+class SearchScreen extends StatefulWidget {
+  final Xtream x;
+  const SearchScreen(this.x, {super.key});
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  String? key;
+  bool ready = false, busy = false;
+  String err = '', q = '';
+  List<TItem> res = [];
+  Timer? deb;
+
+  @override
+  void initState() {
+    super.initState();
+    Store.tmdbKey().then((k) {
+      if (mounted) setState(() {
+            key = k;
+            ready = true;
+          });
+    });
+  }
+
+  @override
+  void dispose() {
+    deb?.cancel();
+    super.dispose();
+  }
+
+  void changed(String v) {
+    deb?.cancel();
+    deb = Timer(const Duration(milliseconds: 400), () => run(v.trim()));
+  }
+
+  Future<void> run(String v) async {
+    q = v;
+    if (v.length < 2) {
+      setState(() => res = []);
+      return;
+    }
+    setState(() {
+      busy = true;
+      err = '';
+    });
+    try {
+      final r = await Tmdb(key!).search(v);
+      if (q == v) res = r;
+    } catch (e) {
+      err = '$e'.replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    // TMDB anahtarı yoksa eski IPTV araması
+    if (key == null) return IptvSearchScreen(widget.x);
+    return Scaffold(
+        appBar: AppBar(
+            title: TextField(
+                autofocus: true,
+                decoration: const InputDecoration(
+                    hintText: 'Film veya dizi ara', border: InputBorder.none),
+                onChanged: changed)),
+        body: busy
+            ? const Center(child: CircularProgressIndicator())
+            : err.isNotEmpty
+                ? Center(child: Text(err))
+                : res.isEmpty
+                    ? Center(
+                        child: Text(q.length < 2
+                            ? 'En az 2 harf yaz'
+                            : 'Sonuç yok'))
+                    : ListView.builder(
+                        itemCount: res.length,
+                        itemBuilder: (_, i) {
+                          final t = res[i];
+                          return ListTile(
+                              leading: SizedBox(
+                                  width: 40,
+                                  child: t.posterUrl.isEmpty
+                                      ? const Icon(Icons.movie)
+                                      : Image.network(t.posterUrl,
+                                          cacheWidth: 120,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(Icons.movie))),
+                              title: Text(t.title),
+                              subtitle: Text([
+                                if (t.year.isNotEmpty) t.year,
+                                t.tv ? 'Dizi' : 'Film',
+                                if (t.rating > 0)
+                                  '★ ${t.rating.toStringAsFixed(1)}'
+                              ].join(' • ')),
+                              onTap: () => showTmdbDetail(context, widget.x, t));
+                        }));
+  }
+}
+
 class DiscoverScreen extends StatefulWidget {
-  const DiscoverScreen({super.key});
+  final Xtream x;
+  const DiscoverScreen(this.x, {super.key});
   @override
   State<DiscoverScreen> createState() => _DiscoverState();
 }
@@ -47,35 +291,11 @@ class _DiscoverState extends State<DiscoverScreen> {
     if (mounted) setState(() {});
   }
 
-  void detail(TItem t) => showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: SingleChildScrollView(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(t.title,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text(
-                    [
-                      if (t.year.isNotEmpty) t.year,
-                      if (t.rating > 0) '★ ${t.rating.toStringAsFixed(1)}',
-                      t.tv ? 'Dizi' : 'Film'
-                    ].join(' • '),
-                    style: const TextStyle(color: Colors.white60)),
-                const SizedBox(height: 12),
-                Text(t.overview.isEmpty ? 'Özet yok.' : t.overview),
-              ]))));
-
   Widget card(TItem t) {
     const empty = ColoredBox(
         color: Color(0xFF1A1C24), child: Center(child: Icon(Icons.movie)));
     return InkWell(
-        onTap: () => detail(t),
+        onTap: () => showTmdbDetail(context, widget.x, t),
         child: SizedBox(
             width: 110,
             child: Column(

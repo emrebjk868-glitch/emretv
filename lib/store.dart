@@ -80,4 +80,29 @@ class Store {
   static List<Item> recent() => (prefs.getStringList('recent') ?? [])
       .map((s) => Item.fromJson(jsonDecode(s)))
       .toList();
+
+  static Set<String> hidden(Kind k) =>
+      (prefs.getStringList('hid_${k.name}') ?? []).toSet();
+  static Future<void> setHidden(Kind k, String id, bool h) async {
+    final s = hidden(k);
+    h ? s.add(id) : s.remove(id);
+    await prefs.setStringList('hid_${k.name}', s.toList());
+  }
+
+  static String pin() => prefs.getString('pin') ?? '';
+  static Future<void> setPin(String p) =>
+      p.isEmpty ? prefs.remove('pin') : prefs.setString('pin', p);
+
+  static Item? lastLive() {
+    final s = prefs.getString('lastlive');
+    if (s == null) return null;
+    try {
+      return Item.fromJson(jsonDecode(s));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setLastLive(Item i) =>
+      prefs.setString('lastlive', jsonEncode(i.toJson()));
 }

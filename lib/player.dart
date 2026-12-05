@@ -20,7 +20,7 @@ class _PlayerState extends State<PlayerScreen> {
   final player = Player();
   late final controller = VideoController(player);
   StreamSubscription? sub, qualitySub;
-  Timer? qualityTimer;
+  Timer? qualityTimer, sleepTimer;
   String quality = '';
   bool showQuality = false;
   bool ready = false, closed = false;
@@ -51,6 +51,39 @@ class _PlayerState extends State<PlayerScreen> {
       });
     });
   }
+
+  void setSleep(int m) {
+    sleepTimer?.cancel();
+    if (m == 0) {
+      say('Uyku zamanlayıcısı kapalı');
+      return;
+    }
+    sleepTimer = Timer(Duration(minutes: m), () {
+      if (!mounted) return;
+      player.pause();
+      Navigator.pop(context);
+    });
+    say('$m dakika sonra kapanacak');
+  }
+
+  void sleepMenu() => showModalBottomSheet(
+      context: context,
+      builder: (c) => ListView(shrinkWrap: true, children: [
+            const ListTile(title: Text('Uyku zamanlayıcısı')),
+            for (final m in [15, 30, 60, 90])
+              ListTile(
+                  title: Text('$m dakika sonra kapat'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    setSleep(m);
+                  }),
+            ListTile(
+                title: const Text('Kapat'),
+                onTap: () {
+                  Navigator.pop(c);
+                  setSleep(0);
+                }),
+          ]));
 
   void nextFit() {
     setState(() => fit = (fit + 1) % fits.length);
@@ -101,6 +134,7 @@ class _PlayerState extends State<PlayerScreen> {
   }
 
   Future<void> start() async {
+    if (live) Store.setLastLive(widget.item);
     final saved = live ? 0 : Store.position(widget.item);
     await player.open(Media(widget.url));
     if (saved > 10) {
@@ -139,6 +173,7 @@ class _PlayerState extends State<PlayerScreen> {
     sub?.cancel();
     qualitySub?.cancel();
     qualityTimer?.cancel();
+    sleepTimer?.cancel();
     player.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([]);
@@ -198,6 +233,8 @@ class _PlayerState extends State<PlayerScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white))),
+          MaterialCustomButton(
+              icon: const Icon(Icons.bedtime), onPressed: sleepMenu),
           MaterialCustomButton(
               icon: const Icon(Icons.aspect_ratio), onPressed: nextFit),
           MaterialCustomButton(

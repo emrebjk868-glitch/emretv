@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'discover.dart';
+import 'notify.dart';
 import 'posters.dart';
 import 'store.dart';
 
@@ -69,6 +70,40 @@ class _LoginState extends State<LoginScreen> {
               ]))));
 }
 
+Future<String?> promptText(BuildContext c, String title) {
+  final t = TextEditingController();
+  return showDialog<String>(
+      context: c,
+      builder: (d) => AlertDialog(
+              title: Text(title),
+              content: TextField(
+                  controller: t,
+                  autofocus: true,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 8),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(d),
+                    child: const Text('İptal')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(d, t.text.trim()),
+                    child: const Text('Tamam')),
+              ]));
+}
+
+/// PIN yoksa true; varsa doğru girilirse true.
+Future<bool> askPin(BuildContext c) async {
+  if (Store.pin().isEmpty) return true;
+  final p = await promptText(c, 'PIN gir');
+  if (p == Store.pin()) return true;
+  if (p != null && c.mounted) {
+    ScaffoldMessenger.of(c)
+        .showSnackBar(const SnackBar(content: Text('PIN yanlış')));
+  }
+  return false;
+}
+
 class HomeScreen extends StatefulWidget {
   final Xtream x;
   const HomeScreen(this.x, {super.key});
@@ -78,50 +113,207 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeState extends State<HomeScreen> {
   int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Notifier.start().catchError((_) {});
+    Notifier.check().catchError((_) => 0);
+  }
+
+  void say(String m) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(m)));
+
   Future<void> openSearch(BuildContext c) => Navigator.push(
       c, MaterialPageRoute(builder: (_) => SearchScreen(widget.x)));
+
+  Future<void> setPin() async {
+    if (!await askPin(context) || !mounted) return;
+    final p = await promptText(context, 'Yeni PIN (en az 4 hane)');
+    if (p == null) return;
+    if (p.length < 4) {
+      say('PIN en az 4 hane olmalı');
+      return;
+    }
+    await Store.setPin(p);
+    say('PIN kaydedildi');
+  }
+
+  Future<void> removePin() async {
+    if (!await askPin(context)) return;
+    await Store.setPin('');
+    say('PIN kaldırıldı');
+  }
+
+  Future<void> checkNow() async {
+    say('Kontrol ediliyor...');
+    try {
+      final n = await Notifier.check();
+      say(n == 0 ? 'Yeni bölüm yok' : '$n dizide yeni bölüm var');
+    } catch (_) {
+      say('Kontrol edilemedi');
+    }
+  }
+
+  void settings() => showModalBottomSheet(
+      context: context,
+      builder: (c) => ListView(shrinkWrap: true, children: [
+            ListTile(
+                leading: const Icon(Icons.lock),
+                title: Text(Store.pin().isEmpty ? 'PIN belirle' : 'PIN değiştir'),
+                subtitle: const Text('Gizli kategorileri düzenlemek için sorulur'),
+                onTap: () {
+                  Navigator.pop(c);
+                  setPin();
+                }),
+            if (Store.pin().isNotEmpty)
+              ListTile(
+                  leading: const Icon(Icons.lock_open),
+                  title: const Text('PIN kaldır'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    removePin();
+                  }),
+            ListTile(
+                leading: const Icon(Icons.notifications_active),
+                title: const Text('Yeni bölümleri şimdi kontrol et'),
+                subtitle: const Text(
+                    'Arka planda 3 saatte bir kontrol edilir. Xiaomi: Uygulama bilgisi > Pil tasarrufu > Kısıtlama yok.'),
+                onTap: () {
+                  Navigator.pop(c);
+                  checkNow();
+                }),
+          ]));
+
+  Widget brand() => Row(mainAxisSize: MainAxisSize.min, children: [
+        Image.asset('assets/logo.png',
+            height: 34, errorBuilder: (_, __, ___) => const SizedBox()),
+        const SizedBox(width: 8),
+        Text.rich(TextSpan(children: [
+          const TextSpan(
+              text: 'Emre',
+              style:
+                  TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+          TextSpan(
+              text: 'TV',
+              style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: Colors.redAccent.shade400)),
+        ])),
+      ]);
+
   @override
   Widget build(BuildContext context) {
     const titles = ['Yeni Eklenenler', 'Canlı TV', 'Filmler', 'Diziler', 'Favoriler', 'Keşfet'];
-    return Scaffold(
-      appBar: AppBar(title: Text(titles[tab]), actions: [
-        IconButton(
-            tooltip: 'Ara',
-            icon: const Icon(Icons.search),
-            onPressed: () async {
-              await openSearch(context);
-              if (mounted) setState(() {});
-            }),
-        IconButton(
-            tooltip: 'Çıkış',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await Store.logout();
-              if (!context.mounted) return;
-              Navigator.pushReplacement(context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()));
-            })
-      ]),
-      body: tab == 5
-          ? const DiscoverScreen()
-          : tab == 0
-          ? NewScreen(widget.x)
-          : tab < 4
-              ? CategoryList(widget.x, Kind.values[tab - 1], key: ValueKey(tab))
-              : ItemList(widget.x, Store.favorites(),
-                  onChanged: () => setState(() {})),
-      bottomNavigationBar: NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (i) => setState(() => tab = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.new_releases), label: 'Yeni'),
-            NavigationDestination(icon: Icon(Icons.live_tv), label: 'Canlı'),
-            NavigationDestination(icon: Icon(Icons.movie), label: 'Film'),
-            NavigationDestination(icon: Icon(Icons.video_library), label: 'Dizi'),
-            NavigationDestination(icon: Icon(Icons.star), label: 'Favori'),
-            NavigationDestination(icon: Icon(Icons.explore), label: 'Keşfet'),
-          ]),
-    );
+    return Container(
+        decoration: const BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF45090F), Color(0xFF160709), Colors.black])),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              title: tab == 0 ? brand() : Text(titles[tab]),
+              actions: [
+                IconButton(
+                    tooltip: 'Film / dizi ara',
+                    icon: const Icon(Icons.search),
+                    onPressed: () async {
+                      await openSearch(context);
+                      if (mounted) setState(() {});
+                    }),
+                IconButton(
+                    tooltip: 'Ayarlar',
+                    icon: const Icon(Icons.settings),
+                    onPressed: settings),
+                IconButton(
+                    tooltip: 'Çıkış',
+                    icon: const Icon(Icons.logout),
+                    onPressed: () async {
+                      await Store.logout();
+                      if (!context.mounted) return;
+                      Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const LoginScreen()));
+                    })
+              ]),
+          body: tab == 5
+              ? DiscoverScreen(widget.x)
+              : tab == 0
+                  ? NewScreen(widget.x)
+                  : tab == 1
+                      ? LiveHome(widget.x)
+                      : tab < 4
+                          ? CategoryList(widget.x, Kind.values[tab - 1],
+                              key: ValueKey(tab))
+                          : ItemList(widget.x, Store.favorites(),
+                              onChanged: () => setState(() {})),
+          bottomNavigationBar: NavigationBar(
+              backgroundColor: Colors.black.withOpacity(0.6),
+              surfaceTintColor: Colors.transparent,
+              selectedIndex: tab,
+              onDestinationSelected: (i) => setState(() => tab = i),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.new_releases), label: 'Yeni'),
+                NavigationDestination(icon: Icon(Icons.live_tv), label: 'Canlı'),
+                NavigationDestination(icon: Icon(Icons.movie), label: 'Film'),
+                NavigationDestination(icon: Icon(Icons.video_library), label: 'Dizi'),
+                NavigationDestination(icon: Icon(Icons.star), label: 'Favori'),
+                NavigationDestination(icon: Icon(Icons.explore), label: 'Keşfet'),
+              ]),
+        ));
+  }
+}
+
+class LiveHome extends StatefulWidget {
+  final Xtream x;
+  const LiveHome(this.x, {super.key});
+  @override
+  State<LiveHome> createState() => _LiveHomeState();
+}
+
+class _LiveHomeState extends State<LiveHome> {
+  Future<void> open(Item i) async {
+    await openItem(context, widget.x, i);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = Store.lastLive();
+    final favs =
+        Store.favorites().where((f) => f.kind == Kind.live).toList();
+    return Column(children: [
+      if (last != null)
+        ListTile(
+            dense: true,
+            leading: const Icon(Icons.history, color: Colors.redAccent),
+            title: Text('Son izlenen: ${last.name}',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: const Icon(Icons.play_arrow),
+            onTap: () => open(last)),
+      if (favs.isNotEmpty)
+        SizedBox(
+            height: 48,
+            child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                children: [
+                  for (final f in favs)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: ActionChip(
+                            avatar: const Icon(Icons.star,
+                                size: 16, color: Colors.amber),
+                            label: Text(f.name),
+                            onPressed: () => open(f)))
+                ])),
+      Expanded(child: CategoryList(widget.x, Kind.live)),
+    ]);
   }
 }
 
@@ -184,28 +376,69 @@ class _SearchState<T> extends State<Searchable<T>> {
   }
 }
 
-class CategoryList extends StatelessWidget {
+class CategoryList extends StatefulWidget {
   final Xtream x;
   final Kind kind;
   const CategoryList(this.x, this.kind, {super.key});
   @override
-  Widget build(BuildContext context) => Loader<List<Category>>(
-      () => x.categories(kind),
-      (l) => Searchable<Category>(
-          l,
-          (c) => c.name,
-          (c) => ListTile(
-              title: Text(c.name),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => go(
-                  context,
-                  Scaffold(
-                      appBar: AppBar(title: Text(c.name)),
-                      body: Loader<List<Item>>(
-                          () => x.items(kind, c.id),
-                          (items) => kind == Kind.live
-                              ? ItemList(x, items)
-                              : PosterGrid(x, items)))))));
+  State<CategoryList> createState() => _CatState();
+}
+
+class _CatState extends State<CategoryList> {
+  bool edit = false;
+
+  Future<void> toggleEdit() async {
+    if (!edit && !await askPin(context)) return;
+    if (mounted) setState(() => edit = !edit);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = widget.kind, x = widget.x;
+    return Column(children: [
+      Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+              onPressed: toggleEdit,
+              icon: Icon(edit ? Icons.check : Icons.tune),
+              label: Text(edit ? 'Bitti' : 'Düzenle'))),
+      Expanded(
+          child: Loader<List<Category>>(
+              () => x.categories(kind),
+              (l) {
+                final hid = Store.hidden(kind);
+                final shown =
+                    edit ? l : l.where((c) => !hid.contains(c.id)).toList();
+                return Searchable<Category>(
+                    shown,
+                    (c) => c.name,
+                    (c) => ListTile(
+                        title: Text(c.name,
+                            style: edit && hid.contains(c.id)
+                                ? const TextStyle(color: Colors.white38)
+                                : null),
+                        trailing: edit
+                            ? Switch(
+                                value: !hid.contains(c.id),
+                                onChanged: (v) async {
+                                  await Store.setHidden(kind, c.id, !v);
+                                  if (mounted) setState(() {});
+                                })
+                            : const Icon(Icons.chevron_right),
+                        onTap: edit
+                            ? null
+                            : () => go(
+                                context,
+                                Scaffold(
+                                    appBar: AppBar(title: Text(c.name)),
+                                    body: Loader<List<Item>>(
+                                        () => x.items(kind, c.id),
+                                        (items) => kind == Kind.live
+                                            ? ItemList(x, items)
+                                            : PosterGrid(x, items))))));
+              })),
+    ]);
+  }
 }
 
 class ItemList extends StatefulWidget {

@@ -1,0 +1,27 @@
+import re, pathlib
+a = pathlib.Path('android/app')
+# Manifest
+m = a / 'src/main/AndroidManifest.xml'
+s = m.read_text()
+perms = ''.join(f'    <uses-permission android:name="android.permission.{p}"/>\n' for p in
+    ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'WAKE_LOCK'])
+s = s.replace('<application', perms + '    <application', 1)
+s = re.sub(r'android:label="[^"]*"', 'android:label="EmreTV"', s, 1)
+s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+m.write_text(s)
+# Gradle
+g = a / 'build.gradle'
+kts = False
+if not g.exists():
+    g = a / 'build.gradle.kts'; kts = True
+s = g.read_text()
+if kts:
+    s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', s, 1)
+    s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
+    s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+else:
+    s = re.sub(r'minSdkVersion\s+[^\n]+', 'minSdkVersion 24', s, 1)
+    s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
+    s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+g.write_text(s)
+print('patched', g)

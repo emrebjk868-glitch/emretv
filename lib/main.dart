@@ -9,26 +9,22 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   Store.prefs = await SharedPreferences.getInstance();
-  final account = await Store.account();
-  runApp(App(account));
+  final x = await Store.account();
+  runApp(EmreApp(x));
 }
 
-class App extends StatelessWidget {
-  final Xtream? account;
-  const App(this.account, {super.key});
+class EmreApp extends StatelessWidget {
+  final Xtream? x;
+  const EmreApp(this.x, {super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'EmreTV',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            colorSchemeSeed: const Color(0xFF7C4DFF),
-            scaffoldBackgroundColor: const Color(0xFF0B0C10),
-            appBarTheme: const AppBarTheme(
-                backgroundColor: Color(0xFF0B0C10),
-                surfaceTintColor: Colors.transparent,
-                scrolledUnderElevation: 0)),
-        home: account == null ? const LoginScreen() : HomeScreen(account!),
-      );
+      title: 'EmreTV',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFFD32F2F), brightness: Brightness.dark),
+          scaffoldBackgroundColor: Colors.black),
+      home: x == null ? const LoginScreen() : HomeScreen(x!));
 }
