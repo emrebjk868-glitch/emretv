@@ -18,7 +18,7 @@ jobs:
       - run: python3 tools/patch_android.py
       - run: cp -r icons/* android/app/src/main/res/
       - run: flutter pub get
-      - run: LINT_PRINT_STACKTRACE=true flutter build apk --release --stacktrace
+      - run: LINT_PRINT_STACKTRACE=true flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: EmreTV
