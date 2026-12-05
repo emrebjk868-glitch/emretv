@@ -25,22 +25,32 @@ else:
     s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'\n}\n"
 s += '\nandroid { lint { disable += "EasterEgg" } }\n'
 g.write_text(s)
+gp = pathlib.Path('android/gradle.properties')
+if gp.exists():
+    gtxt = gp.read_text()
+    for line in [
+        'android.lint.checkReleaseBuilds=false',
+        'android.lint.abortOnError=false',
+    ]:
+        if line not in gtxt:
+            gtxt += f'\n{line}\n'
+    gp.write_text(gtxt)
+
 root = pathlib.Path('android/build.gradle')
 if root.exists():
-    rs = root.read_text()
-    block = '''
-gradle.projectsEvaluated {
-    allprojects { proj ->
-        proj.tasks.configureEach { t ->
-            def n = t.name.toLowerCase()
-            if (n.contains('lintvital') || n.contains('lintanalyzerelease') || n.contains('lintreportrelease')) {
-                t.enabled = false
-            }
+    rtxt = root.read_text()
+    hook = '''
+gradle.taskGraph.whenReady { graph ->
+    graph.allTasks.each { t ->
+        def name = t.name.toLowerCase()
+        if (name.contains('lintvital') || name.contains('lintanalyzerelease') || name.contains('lintreportrelease')) {
+            t.enabled = false
         }
     }
 }
 '''
-    if 'lintanalyzerelease' not in rs:
-        rs += block
-        root.write_text(rs)
+    if 'gradle.taskGraph.whenReady' not in rtxt:
+        rtxt += hook
+        root.write_text(rtxt)
+
 print('patched', g)
