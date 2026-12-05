@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -20,7 +22,53 @@ class _PlayerState extends State<PlayerScreen> {
   StreamSubscription? sub;
   bool ready = false, closed = false;
 
+  static const fits = [BoxFit.contain, BoxFit.cover, BoxFit.fill];
+  static const fitNames = ['Sığdır', 'Kapla', 'Uzat'];
+  int fit = (Store.prefs.getInt('fit') ?? 0).clamp(0, 2).toInt();
+
   bool get live => widget.item.kind == Kind.live;
+
+  void say(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
+  }
+
+  void nextFit() {
+    setState(() => fit = (fit + 1) % fits.length);
+    Store.prefs.setInt('fit', fit);
+    say(fitNames[fit]);
+  }
+
+  void persist() {
+    final p = player.state.position.inSeconds;
+    final total = player.state.duration.inSeconds;
+    if (!ready || live || p <= 0) return;
+    // Sona yaklaşıldıysa baştan başlasın
+    Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p);
+  }
+
+  Future<void> loadSubtitle() async {
+    final f = await openFile();
+    if (f == null || closed) return;
+    final bytes = await f.readAsBytes();
+    String text;
+    try {
+      text = utf8.decode(bytes);
+    } on FormatException {
+      // Eski Türkçe altyazılar (Windows-1254)
+      text = latin1
+          .decode(bytes)
+          .replaceAll('ð', 'ğ')
+          .replaceAll('þ', 'ş')
+          .replaceAll('ý', 'ı')
+          .replaceAll('Ð', 'Ğ')
+          .replaceAll('Þ', 'Ş')
+          .replaceAll('Ý', 'İ');
+    }
+    await player.setSubtitleTrack(SubtitleTrack.data(text));
+    say('Altyazı yüklendi');
+  }
 
   @override
   void initState() {
@@ -37,26 +85,37 @@ class _PlayerState extends State<PlayerScreen> {
     final saved = live ? 0 : Store.position(widget.item);
     await player.open(Media(widget.url));
     if (saved > 10) {
-      await player.stream.duration
-          .firstWhere((d) => d.inSeconds > saved, orElse: () => Duration.zero);
-      if (closed) return;
+      // Video gerçekten başlayana kadar bekle, sonra atla
+      for (var i = 0; i < 100; i++) {
+        if (closed) return;
+        if (player.state.duration.inSeconds > saved &&
+            player.state.position > Duration.zero) break;
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+      if (closed || player.state.duration.inSeconds <= saved) return;
       await player.seek(Duration(seconds: saved));
+      await Future.delayed(const Duration(seconds: 1));
+      if (closed) return;
+      if (player.state.position.inSeconds < saved - 30) {
+        await player.seek(Duration(seconds: saved));
+      }
+      say('Kaldığın yerden devam ediliyor');
     }
     if (closed) return;
     ready = true;
     if (!live) {
+      var last = 0;
       sub = player.stream.position.listen((p) {
-        if (!ready || p.inSeconds <= 0 || p.inSeconds % 5 != 0) return;
-        final total = player.state.duration.inSeconds;
-        // Sona yaklaşıldıysa baştan başlasın
-        Store.setPosition(widget.item,
-            total > 0 && p.inSeconds > total * 0.95 ? 0 : p.inSeconds);
+        if ((p.inSeconds - last).abs() < 5) return;
+        last = p.inSeconds;
+        persist();
       });
     }
   }
 
   @override
   void dispose() {
+    persist();
     closed = true;
     sub?.cancel();
     player.dispose();
@@ -72,6 +131,15 @@ class _PlayerState extends State<PlayerScreen> {
     showModalBottomSheet(
         context: context,
         builder: (c) => ListView(children: [
+              ListTile(
+                  leading: const Icon(Icons.folder_open),
+                  title: const Text('Telefondan altyazı dosyası yükle (.srt)'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    loadSubtitle();
+                  }),
+              if (t.subtitle.length <= 2)
+                const ListTile(subtitle: Text('Bu yayında gömülü altyazı yok')),
               const ListTile(title: Text('SES')),
               for (final a in t.audio)
                 ListTile(
@@ -93,24 +161,37 @@ class _PlayerState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bar = MaterialVideoControlsThemeData(topButtonBar: [
-      MaterialCustomButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(this.context)),
-      Expanded(
-          child: Text(widget.item.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white))),
-      MaterialCustomButton(icon: const Icon(Icons.subtitles), onPressed: tracks),
-    ], bottomButtonBar: const [
-      MaterialPositionIndicator(),
-    ]);
+    final bar = MaterialVideoControlsThemeData(
+        displaySeekBar: !live,
+        seekOnDoubleTap: !live,
+        topButtonBar: [
+          MaterialCustomButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.pop(this.context)),
+          Expanded(
+              child: Text(widget.item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white))),
+          MaterialCustomButton(
+              icon: const Icon(Icons.aspect_ratio), onPressed: nextFit),
+          MaterialCustomButton(
+              icon: const Icon(Icons.subtitles), onPressed: tracks),
+        ],
+        bottomButtonBar: [
+          if (live)
+            const Text('● CANLI', style: TextStyle(color: Colors.redAccent))
+          else
+            const MaterialPositionIndicator(),
+        ]);
     return Scaffold(
         backgroundColor: Colors.black,
         body: MaterialVideoControlsTheme(
             normal: bar,
             fullscreen: bar,
-            child: Video(controller: controller)));
+            child: Video(
+                key: ValueKey(fit),
+                controller: controller,
+                fit: fits[fit])));
   }
 }

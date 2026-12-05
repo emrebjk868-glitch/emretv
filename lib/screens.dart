@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
-import 'player.dart';
+import 'posters.dart';
 import 'store.dart';
 
 void go(BuildContext c, Widget w) =>
@@ -79,7 +79,7 @@ class _HomeState extends State<HomeScreen> {
   int tab = 0;
   @override
   Widget build(BuildContext context) {
-    const titles = ['Canlı TV', 'Filmler', 'Diziler', 'Favoriler'];
+    const titles = ['Yeni Eklenenler', 'Canlı TV', 'Filmler', 'Diziler', 'Favoriler'];
     return Scaffold(
       appBar: AppBar(title: Text(titles[tab]), actions: [
         IconButton(
@@ -92,14 +92,17 @@ class _HomeState extends State<HomeScreen> {
                   MaterialPageRoute(builder: (_) => const LoginScreen()));
             })
       ]),
-      body: tab < 3
-          ? CategoryList(widget.x, Kind.values[tab], key: ValueKey(tab))
-          : ItemList(widget.x, Store.favorites(),
-              onChanged: () => setState(() {})),
+      body: tab == 0
+          ? NewScreen(widget.x)
+          : tab < 4
+              ? CategoryList(widget.x, Kind.values[tab - 1], key: ValueKey(tab))
+              : ItemList(widget.x, Store.favorites(),
+                  onChanged: () => setState(() {})),
       bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           onDestinationSelected: (i) => setState(() => tab = i),
           destinations: const [
+            NavigationDestination(icon: Icon(Icons.new_releases), label: 'Yeni'),
             NavigationDestination(icon: Icon(Icons.live_tv), label: 'Canlı'),
             NavigationDestination(icon: Icon(Icons.movie), label: 'Film'),
             NavigationDestination(icon: Icon(Icons.video_library), label: 'Dizi'),
@@ -185,8 +188,11 @@ class CategoryList extends StatelessWidget {
                   context,
                   Scaffold(
                       appBar: AppBar(title: Text(c.name)),
-                      body: Loader<List<Item>>(() => x.items(kind, c.id),
-                          (items) => ItemList(x, items)))))));
+                      body: Loader<List<Item>>(
+                          () => x.items(kind, c.id),
+                          (items) => kind == Kind.live
+                              ? ItemList(x, items)
+                              : PosterGrid(x, items)))))));
 }
 
 class ItemList extends StatefulWidget {
@@ -199,12 +205,11 @@ class ItemList extends StatefulWidget {
 }
 
 class _ItemState extends State<ItemList> {
-  void open(Item i) {
-    if (i.kind != Kind.series) {
-      go(context, PlayerScreen(widget.x.url(i), i));
-      return;
-    }
-    go(context, SeriesScreen(widget.x, i));
+  Future<void> open(Item i) async {
+    await openItem(context, widget.x, i);
+    if (!mounted) return;
+    setState(() {});
+    widget.onChanged?.call();
   }
 
   @override
@@ -230,25 +235,4 @@ class _ItemState extends State<ItemList> {
                 widget.onChanged?.call();
               }),
           onTap: () => open(i)));
-}
-
-class SeriesScreen extends StatelessWidget {
-  final Xtream x;
-  final Item series;
-  const SeriesScreen(this.x, this.series, {super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(series.name)),
-      body: Loader<Map<String, List<Item>>>(
-          () => x.episodes(series.id),
-          (m) => ListView(children: [
-                for (final s in m.entries)
-                  ExpansionTile(title: Text('Sezon ${s.key}'), children: [
-                    for (final e in s.value)
-                      ListTile(
-                          title: Text(e.name),
-                          leading: const Icon(Icons.play_arrow),
-                          onTap: () => go(context, PlayerScreen(x.url(e), e)))
-                  ])
-              ])));
 }

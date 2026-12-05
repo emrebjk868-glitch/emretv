@@ -6,11 +6,20 @@ enum Kind { live, movie, series }
 class Item {
   final String id, name, icon, ext;
   final Kind kind;
-  Item(this.id, this.name, this.icon, this.ext, this.kind);
+  final int added;
+  Item(this.id, this.name, this.icon, this.ext, this.kind, [this.added = 0]);
   Map<String, dynamic> toJson() =>
-      {'id': id, 'name': name, 'icon': icon, 'ext': ext, 'kind': kind.index};
+      {
+        'id': id,
+        'name': name,
+        'icon': icon,
+        'ext': ext,
+        'kind': kind.index,
+        'added': added
+      };
   factory Item.fromJson(Map<String, dynamic> j) => Item(
-      j['id'], j['name'], j['icon'], j['ext'], Kind.values[j['kind']]);
+      j['id'], j['name'], j['icon'], j['ext'], Kind.values[j['kind']],
+      j['added'] ?? 0);
   String get key => '${kind.name}_$id';
 }
 
@@ -55,9 +64,11 @@ class Xtream {
         .toList();
   }
 
-  Future<List<Item>> items(Kind k, String category) async {
+  /// category boşsa tüm liste gelir.
+  Future<List<Item>> items(Kind k, [String? category]) async {
     final a = ['get_live_streams', 'get_vod_streams', 'get_series'][k.index];
-    final d = await _get({'action': a, 'category_id': category});
+    final d = await _get(
+        {'action': a, if (category != null) 'category_id': category});
     if (d is! List) return [];
     return d
         .map((e) => Item(
@@ -65,8 +76,29 @@ class Xtream {
             '${e['name'] ?? ''}',
             '${(k == Kind.series ? e['cover'] : e['stream_icon']) ?? ''}',
             '${e['container_extension'] ?? 'mp4'}',
-            k))
+            k,
+            int.tryParse(
+                    '${k == Kind.series ? e['last_modified'] : e['added']}') ??
+                0))
         .toList();
+  }
+
+  Future<List<Item>> newest(Kind k) async {
+    final l = await items(k);
+    l.sort((a, b) => b.added.compareTo(a.added));
+    return l.take(60).toList();
+  }
+
+  /// Konu, oyuncular vb.
+  Future<Map<String, String>> info(Item i) async {
+    final series = i.kind == Kind.series;
+    final d = await _get({
+      'action': series ? 'get_series_info' : 'get_vod_info',
+      series ? 'series_id' : 'vod_id': i.id
+    });
+    final m = d is Map ? d['info'] : null;
+    if (m is! Map) return {};
+    return m.map((k, v) => MapEntry('$k', v == null ? '' : '$v'));
   }
 
   /// Sezon numarası -> bölümler
@@ -81,11 +113,14 @@ class Xtream {
         seasons['${i + 1}'] = raw[i];
       }
     }
+    final info = d is Map ? d['info'] : null;
+    final cover = info is Map ? '${info['cover'] ?? ''}' : '';
+    // added = -1: tek bölüm
     return seasons.map((s, list) => MapEntry(
         s,
         (list as List)
-            .map((e) => Item('${e['id']}', '${e['title'] ?? 'Bölüm'}', '',
-                '${e['container_extension'] ?? 'mp4'}', Kind.series))
+            .map((e) => Item('${e['id']}', '${e['title'] ?? 'Bölüm'}', cover,
+                '${e['container_extension'] ?? 'mp4'}', Kind.series, -1))
             .toList()));
   }
 

@@ -24,7 +24,8 @@ class App extends StatelessWidget {
             useMaterial3: true,
             brightness: Brightness.dark,
             colorSchemeSeed: const Color(0xFF7C4DFF),
-            scaffoldBackgroundColor: const Color(0xFF0B0C10)),
+            scaffoldBackgroundColor: const Color(0xFF0B0C10),
+            appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0B0C10))),
         home: account == null ? const LoginScreen() : HomeScreen(account!),
       );
 }
