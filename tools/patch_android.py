@@ -18,10 +18,10 @@ s = g.read_text()
 if kts:
     s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', s, 1)
     s = s.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
-    s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+    s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
 else:
     s = re.sub(r'minSdkVersion\s+[^\n]+', 'minSdkVersion 24', s, 1)
     s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
-    s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+    s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
 g.write_text(s)
 print('patched', g)

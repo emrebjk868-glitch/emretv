@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'api.dart';
 import 'discover.dart';
 import 'notify.dart';
@@ -241,7 +242,9 @@ class _HomeState extends State<HomeScreen> {
                               builder: (_) => const LoginScreen()));
                     })
               ]),
-          body: tab == 5
+          body: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: KeyedSubtree(key: ValueKey(tab), child: tab == 5
               ? DiscoverScreen(widget.x)
               : tab == 0
                   ? NewScreen(widget.x)
@@ -251,20 +254,8 @@ class _HomeState extends State<HomeScreen> {
                           ? CategoryList(widget.x, Kind.values[tab - 1],
                               key: ValueKey(tab))
                           : ItemList(widget.x, Store.favorites(),
-                              onChanged: () => setState(() {})),
-          bottomNavigationBar: NavigationBar(
-              backgroundColor: Colors.black.withOpacity(0.6),
-              surfaceTintColor: Colors.transparent,
-              selectedIndex: tab,
-              onDestinationSelected: (i) => setState(() => tab = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.new_releases), label: 'Yeni'),
-                NavigationDestination(icon: Icon(Icons.live_tv), label: 'Canlı'),
-                NavigationDestination(icon: Icon(Icons.movie), label: 'Film'),
-                NavigationDestination(icon: Icon(Icons.video_library), label: 'Dizi'),
-                NavigationDestination(icon: Icon(Icons.star), label: 'Favori'),
-                NavigationDestination(icon: Icon(Icons.explore), label: 'Keşfet'),
-              ]),
+                              onChanged: () => setState(() {})))),
+          bottomNavigationBar: FancyNav(tab, (i) => setState(() => tab = i)),
         ));
   }
 }
@@ -481,4 +472,84 @@ class _ItemState extends State<ItemList> {
                 widget.onChanged?.call();
               }),
           onTap: () => open(i)));
+}
+
+class FancyNav extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onTap;
+  const FancyNav(this.index, this.onTap, {super.key});
+
+  static const items = [
+    (Icons.new_releases, 'Yeni'),
+    (Icons.live_tv, 'Canlı'),
+    (Icons.movie, 'Film'),
+    (Icons.video_library, 'Dizi'),
+    (Icons.star, 'Favori'),
+    (Icons.explore, 'Keşfet'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+      top: false,
+      child: Container(
+          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+              color: const Color(0xEE140708),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.white12),
+              boxShadow: const [
+                BoxShadow(color: Color(0x55E53935), blurRadius: 18)
+              ]),
+          child: Row(children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                  child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onTap(i);
+                      },
+                      child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                              gradient: i == index
+                                  ? const LinearGradient(
+                                      colors: [Color(0xFFE53935), Color(0xFF8E0E14)])
+                                  : null,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: i == index
+                                  ? const [
+                                      BoxShadow(
+                                          color: Color(0x88E53935),
+                                          blurRadius: 12,
+                                          offset: Offset(0, 3))
+                                    ]
+                                  : null),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            AnimatedScale(
+                                scale: i == index ? 1.25 : 1.0,
+                                duration: const Duration(milliseconds: 350),
+                                curve: Curves.easeOutBack,
+                                child: Icon(items[i].$1,
+                                    size: 24,
+                                    color: i == index
+                                        ? Colors.white
+                                        : Colors.white54)),
+                            const SizedBox(height: 3),
+                            AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 300),
+                                style: TextStyle(
+                                    fontSize: i == index ? 11 : 10,
+                                    fontWeight: i == index
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: i == index
+                                        ? Colors.white
+                                        : Colors.white54),
+                                child: Text(items[i].$2)),
+                          ]))))
+          ])));
 }
