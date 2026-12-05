@@ -164,6 +164,10 @@ class _PlayerState extends State<PlayerScreen> {
     final bar = MaterialVideoControlsThemeData(
         displaySeekBar: !live,
         seekOnDoubleTap: !live,
+        // Sol yarıda yukarı-aşağı: parlaklık, sağ yarıda: ses
+        volumeGesture: true,
+        brightnessGesture: true,
+        seekGesture: !live,
         topButtonBar: [
           MaterialCustomButton(
               icon: const Icon(Icons.arrow_back),

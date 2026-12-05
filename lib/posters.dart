@@ -32,10 +32,15 @@ class Poster extends StatelessWidget {
                               cacheWidth: 360,
                               errorBuilder: (_, __, ___) => empty)))),
           const SizedBox(height: 4),
-          Text(item.name,
+          Text(item.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12)),
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(item.details,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Colors.white54)),
         ]));
   }
 }
@@ -92,7 +97,62 @@ class _NewState extends State<NewScreen> {
         series = widget.x.newest(Kind.series);
       });
 
-  Widget strip(List<Item> l) => SizedBox(
+  Future<void> open(Item i) async {
+    await openItem(context, widget.x, i);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> remove(Item i) async {
+    await Store.removeRecent(i);
+    if (mounted) setState(() {});
+  }
+
+  Widget hero(Item i) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: InkWell(
+          onTap: () => open(i),
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: SizedBox(
+                  height: 380,
+                  width: double.infinity,
+                  child: Stack(fit: StackFit.expand, children: [
+                    Image.network(i.icon,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        errorBuilder: (_, __, ___) =>
+                            const ColoredBox(color: Color(0xFF1A1C24))),
+                    const DecoratedBox(
+                        decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                                begin: Alignment.center,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Colors.black]))),
+                    Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 16,
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(i.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.bold)),
+                              Text(i.details,
+                                  style:
+                                      const TextStyle(color: Colors.white70)),
+                              const SizedBox(height: 8),
+                              FilledButton.icon(
+                                  onPressed: () => open(i),
+                                  icon: const Icon(Icons.play_arrow),
+                                  label: const Text('İncele ve izle')),
+                            ])),
+                  ])))));
+
+  Widget strip(List<Item> l, {bool removable = false}) => SizedBox(
       height: 210,
       child: ListView.builder(
           scrollDirection: Axis.horizontal,
@@ -101,10 +161,20 @@ class _NewState extends State<NewScreen> {
           itemBuilder: (_, i) => Container(
               width: 128,
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Poster(l[i], () async {
-                await openItem(context, widget.x, l[i]);
-                if (mounted) setState(() {});
-              }))));
+              child: Stack(children: [
+                Positioned.fill(child: Poster(l[i], () => open(l[i]))),
+                if (removable)
+                  Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IconButton(
+                          tooltip: 'Listeden kaldır',
+                          style: IconButton.styleFrom(
+                              backgroundColor: Colors.black87),
+                          iconSize: 18,
+                          icon: const Icon(Icons.close),
+                          onPressed: () => remove(l[i]))),
+              ]))));
 
   Widget title(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
@@ -128,13 +198,30 @@ class _NewState extends State<NewScreen> {
   Widget build(BuildContext context) {
     final recent = Store.recent();
     return ListView(children: [
+      FutureBuilder<List<Item>>(
+          future: movies,
+          builder: (_, s) {
+            final l = (s.data ?? []).where((e) => e.icon.isNotEmpty);
+            return l.isEmpty ? const SizedBox() : hero(l.first);
+          }),
       Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: FilledButton.icon(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: OutlinedButton.icon(
               onPressed: refresh,
               icon: const Icon(Icons.refresh),
               label: const Text('Güncelle'))),
-      if (recent.isNotEmpty) ...[title('İzlemeye devam et'), strip(recent)],
+      if (recent.isNotEmpty) ...[
+        Row(children: [
+          Expanded(child: title('İzlemeye devam et')),
+          TextButton(
+              onPressed: () async {
+                await Store.clearRecent();
+                if (mounted) setState(() {});
+              },
+              child: const Text('Tümünü sil')),
+        ]),
+        strip(recent, removable: true),
+      ],
       title('Yeni eklenen filmler'),
       remote(movies),
       title('Yeni eklenen / güncellenen diziler'),
@@ -253,4 +340,55 @@ class _DetailState extends State<DetailScreen> {
                 }),
         ]));
   }
+}
+
+class SearchScreen extends StatefulWidget {
+  final Xtream x;
+  const SearchScreen(this.x, {super.key});
+  @override
+  State<SearchScreen> createState() => _GlobalSearchState();
+}
+
+class _GlobalSearchState extends State<SearchScreen> {
+  late final Future<List<Item>> all = Future.wait(
+          [for (final k in Kind.values) widget.x.items(k)])
+      .then((l) => l.expand((e) => e).toList());
+  String q = '';
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(
+          title: TextField(
+              autofocus: true,
+              decoration: const InputDecoration(
+                  hintText: 'Kanal, film veya dizi ara',
+                  border: InputBorder.none),
+              onChanged: (v) => setState(() => q = v.trim().toLowerCase()))),
+      body: FutureBuilder<List<Item>>(
+          future: all,
+          builder: (_, s) {
+            if (s.hasError) return const Center(child: Text('Yüklenemedi'));
+            if (!s.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (q.length < 2) {
+              return const Center(child: Text('En az 2 harf yaz'));
+            }
+            final l = s.data!
+                .where((e) => e.name.toLowerCase().contains(q))
+                .take(200)
+                .toList();
+            return ListView.builder(
+                itemCount: l.length,
+                itemBuilder: (_, i) => ListTile(
+                    leading: Icon(const [
+                      Icons.live_tv,
+                      Icons.movie,
+                      Icons.video_library
+                    ][l[i].kind.index]),
+                    title: Text(l[i].title),
+                    subtitle:
+                        l[i].details.isEmpty ? null : Text(l[i].details),
+                    onTap: () => openItem(context, widget.x, l[i])));
+          }));
 }

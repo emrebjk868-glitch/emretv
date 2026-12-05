@@ -21,6 +21,21 @@ class Item {
       j['id'], j['name'], j['icon'], j['ext'], Kind.values[j['kind']],
       j['added'] ?? 0);
   String get key => '${kind.name}_$id';
+
+  /// "Sırlar | 2026 | 5.2 |" -> "Sırlar"
+  String get title {
+    final first = name.split('|').first.trim();
+    return first.length > 3 ? first : name;
+  }
+
+  String get details => title == name
+      ? ''
+      : name
+          .split('|')
+          .skip(1)
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .join(' • ');
 }
 
 class Category {
@@ -86,7 +101,9 @@ class Xtream {
   Future<List<Item>> newest(Kind k) async {
     final l = await items(k);
     l.sort((a, b) => b.added.compareTo(a.added));
-    return l.take(60).toList();
+    // Aynı yapımın farklı kopyaları tek görünsün
+    final seen = <String>{};
+    return l.where((i) => seen.add(i.title.toLowerCase())).take(60).toList();
   }
 
   /// Konu, oyuncular vb.

@@ -77,11 +77,20 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeState extends State<HomeScreen> {
   int tab = 0;
+  Future<void> openSearch(BuildContext c) => Navigator.push(
+      c, MaterialPageRoute(builder: (_) => SearchScreen(widget.x)));
   @override
   Widget build(BuildContext context) {
     const titles = ['Yeni Eklenenler', 'Canlı TV', 'Filmler', 'Diziler', 'Favoriler'];
     return Scaffold(
       appBar: AppBar(title: Text(titles[tab]), actions: [
+        IconButton(
+            tooltip: 'Ara',
+            icon: const Icon(Icons.search),
+            onPressed: () async {
+              await openSearch(context);
+              if (mounted) setState(() {});
+            }),
         IconButton(
             tooltip: 'Çıkış',
             icon: const Icon(Icons.logout),

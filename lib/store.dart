@@ -52,6 +52,19 @@ class Store {
         'recent', l.take(20).map((r) => jsonEncode(r.toJson())).toList());
   }
 
+  static Future<void> removeRecent(Item i) async {
+    final l = recent()..removeWhere((r) => r.key == i.key);
+    await prefs.remove('pos_${i.key}');
+    await prefs.setStringList(
+        'recent', l.map((r) => jsonEncode(r.toJson())).toList());
+  }
+
+  static Future<void> clearRecent() async {
+    for (final i in recent()) {
+      await removeRecent(i);
+    }
+  }
+
   static List<Item> recent() => (prefs.getStringList('recent') ?? [])
       .map((s) => Item.fromJson(jsonDecode(s)))
       .toList();

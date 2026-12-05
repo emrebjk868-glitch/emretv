@@ -25,7 +25,10 @@ class App extends StatelessWidget {
             brightness: Brightness.dark,
             colorSchemeSeed: const Color(0xFF7C4DFF),
             scaffoldBackgroundColor: const Color(0xFF0B0C10),
-            appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0B0C10))),
+            appBarTheme: const AppBarTheme(
+                backgroundColor: Color(0xFF0B0C10),
+                surfaceTintColor: Colors.transparent,
+                scrolledUnderElevation: 0)),
         home: account == null ? const LoginScreen() : HomeScreen(account!),
       );
 }
