@@ -11,7 +11,7 @@ jobs:
           java-version: 17
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.24.5
+          channel: stable
       - run: flutter create --platforms=android --org com.emre --project-name emretv .
       - run: rm -rf test && python3 setup_android.py
       - run: mkdir -p ~/.android && cp signing.keystore ~/.android/debug.keystore
