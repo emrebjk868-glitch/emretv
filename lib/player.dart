@@ -177,6 +177,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   @override
   void initState() {
+    _armHudAutoHide();
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations([
@@ -223,6 +224,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    _hudHideTimer?.cancel();
     persist();
     closed = true;
     sub?.cancel();
