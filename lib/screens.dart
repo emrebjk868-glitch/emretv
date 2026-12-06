@@ -472,7 +472,7 @@ class _CatState extends State<CategoryList> {
 }
 
 class ItemList extends StatefulWidget {
-  final Xtrean x;
+  final Xtream x;
   final List<Item> items;
   final VoidCallback? onChanged;
   ItemList(this.x, this.items, {this.onChanged, super.key});
