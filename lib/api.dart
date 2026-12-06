@@ -122,7 +122,8 @@ class Xtream {
     final l = src.where((e) => e.icon.isNotEmpty && e.score >= 6 && e.score <= 9).toList();
     l.sort((a, b) => b.score.compareTo(a.score));
     final seen = <String>{};
-    return l.where((i) => seen.add(i.title.toLowerCase())).take(5).toList();
+    final q = l.where((i) => seen.add(i.title.toLowerCase())).take(30).toList()..shuffle();
+    return q.take(5).toList();
   }
 
   static List<Item> newestOf(List<Item> l) {

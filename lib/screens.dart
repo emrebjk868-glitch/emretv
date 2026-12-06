@@ -604,10 +604,8 @@ class FancyNav extends StatelessWidget {
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            Color.lerp(const Color(0xFFEF5350),
-                                const Color(0xFFFFD54F), g)!,
-                            Color.lerp(const Color(0xFF8E0E14),
-                                const Color(0xFFFF8F00), g)!
+                            _pc(p, 0),
+                            _pc(p, 1)
                           ]),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: Colors.white24),
@@ -625,10 +623,15 @@ class FancyNav extends StatelessWidget {
         ]));
   }
 
+  static const _navT = [[0xFFFFD54F,0xFFFF8F00],[0xFFEF5350,0xFF8E0E14],[0xFF66BB6A,0xFF1B5E20],[0xFFEF5350,0xFF8E0E14],[0xFFFFC107,0xFFFF8F00],[0xFFFFFFFF,0xFF9E9E9E]];
+  static Color _pc(num p, int k) {
+    final a = p.floor().clamp(0, 5).toInt(), b = p.ceil().clamp(0, 5).toInt();
+    return Color.lerp(Color(_navT[a][k]), Color(_navT[b][k]), (p - a).toDouble())!;
+  }
   Widget _cell(int i, double t) {
     // Yeni: seçili değilken altın sarısı (dikkat çeker), seçiliyken koyu
-    final on = i == 0 ? const Color(0xFF3B2600) : Colors.white;
-    final off = i == 0 ? const Color(0xFFFFC107) : Colors.white54;
+    final on = i == 0 || i == 4 ? const Color(0xFF3B2600) : i == 5 ? const Color(0xFF222222) : Colors.white;
+    final off = const [Color(0xFFFFC107), Color(0xFFEF5350), Color(0xFF66BB6A), Color(0xFFEF5350), Color(0xFFFFC107), Colors.white][i];
     return Focus(
       onKeyEvent: (n, e) {
         if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.select) { onTap(i); return KeyEventResult.handled; }
