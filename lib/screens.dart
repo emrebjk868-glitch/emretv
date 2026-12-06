@@ -472,48 +472,47 @@ class _CatState extends State<CategoryList> {
 }
 
 class ItemList extends StatefulWidget {
-  final x = widget.x;
+  final Xtrean x;
   final List<Item> items;
   final VoidCallback? onChanged;
-  const ItemList(this.x, this.items, {this.onChanged, super.key});
+  ItemList(this.x, this.items, {this.onChanged, super.key});
 
   @override
-  State<ItemList> createState() => _ItemListState();
+  State<ItemList> createState() => _ItemState();
 }
 
-class _ItemListState extends State<ItemList> {
-  void open(Item i) {
-    if (i.kind == Kind.live) {
-      Store.setLastLive(i);
-      await openItem(context, widget.x, i);
-    } else {
-      await openItem(context, widget.x, i);
-    }
+class _ItemState extends State<ItemList> {
+  Future<void> open(Item i) async {
+    await openItem(context, widget.x, i);
+    if (!mounted) return;
+    setState(() {});
+    widget.onChanged?.call();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Searchable<Item>(
-      widget.items,
-      (i) => i.name,
-      (i) => ListTile(
-        leading: i.icon.isEmpty
-            ? const SizedBox(width: 48, height: 48, child: Icon(Icons.tv))
-            : _FastChannelLogo(url: i.icon, name: i.name),
-        title: Text(i.name),
-        trailing: IconButton(
-          icon: Icon(Store.isFavorite(i) ? Icons.star : Icons.star_border),
-          onPressed: () async {
-            await Store.toggle(i);
-            if (!mounted) return;
-            setState(() {});
-            widget.onChanged?.call();
-          },
+  Widget build(BuildContext context) => Searchable<Item>(
+        widget.items,
+        (i) => i.name,
+        (i) => ListTile(
+          leading: SizedBox(
+            width: 48,
+            child: i.icon.isEmpty
+                ? const Icon(Icons.tv)
+                : _FastChannelLogo(url: i.icon, name: i.name),
+          ),
+          title: Text(i.name),
+          trailing: IconButton(
+            icon: Icon(Store.isFavorite(i) ? Icons.star : Icons.star_border),
+            onPressed: () async {
+              await Store.toggle(i);
+              if (!mounted) return;
+              setState(() {});
+              widget.onChanged?.call();
+            },
+          ),
+          onTap: () => open(i),
         ),
-        onTap: () => open(i),
-      ),
-    );
-  }
+      );
 }
 
 class KeepAlivePage extends StatefulWidget {
