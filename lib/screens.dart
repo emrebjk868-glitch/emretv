@@ -611,8 +611,7 @@ class FancyNav extends StatelessWidget {
                       border: Border.all(color: Colors.white24),
                       boxShadow: [
                         BoxShadow(
-                            color: Color.lerp(const Color(0x88E53935),
-                                const Color(0xAAFFB300), g)!,
+                            color: _pc(p, 0).withOpacity(0.55),
                             blurRadius: 12,
                             offset: const Offset(0, 3))
                       ]))),
@@ -623,15 +622,15 @@ class FancyNav extends StatelessWidget {
         ]));
   }
 
-  static const _navT = [[0xFFFFD54F,0xFFFF8F00],[0xFFEF5350,0xFF8E0E14],[0xFF66BB6A,0xFF1B5E20],[0xFFEF5350,0xFF8E0E14],[0xFFFFC107,0xFFFF8F00],[0xFFFFFFFF,0xFF9E9E9E]];
+  static const _navT = [[0xFFFFA726,0xFFE65100],[0xFFEF5350,0xFF8E0E14],[0xFF66BB6A,0xFF1B5E20],[0xFF42A5F5,0xFF0D47A1],[0xFFFFC107,0xFFFF8F00],[0xFFFFFFFF,0xFF9E9E9E]];
   static Color _pc(num p, int k) {
     final a = p.floor().clamp(0, 5).toInt(), b = p.ceil().clamp(0, 5).toInt();
     return Color.lerp(Color(_navT[a][k]), Color(_navT[b][k]), (p - a).toDouble())!;
   }
   Widget _cell(int i, double t) {
     // Yeni: seçili değilken altın sarısı (dikkat çeker), seçiliyken koyu
-    final on = i == 0 || i == 4 ? const Color(0xFF3B2600) : i == 5 ? const Color(0xFF222222) : Colors.white;
-    final off = const [Color(0xFFFFC107), Color(0xFFEF5350), Color(0xFF66BB6A), Color(0xFFEF5350), Color(0xFFFFC107), Colors.white][i];
+    final on = i == 4 ? const Color(0xFF3B2600) : i == 5 ? const Color(0xFF222222) : Colors.white;
+    final off = const [Color(0xFFFF9800), Color(0xFFEF5350), Color(0xFF66BB6A), Color(0xFF42A5F5), Color(0xFFFFC107), Colors.white][i];
     return Focus(
       onKeyEvent: (n, e) {
         if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.select) { onTap(i); return KeyEventResult.handled; }
@@ -655,7 +654,7 @@ class FancyNav extends StatelessWidget {
                     size: 24,
                     color: Color.lerp(off, on, t),
                     shadows: i == 0 && t < 1
-                        ? const [Shadow(color: Color(0xAAFFB300), blurRadius: 10)]
+                        ? const [Shadow(color: Color(0xAAFF9800), blurRadius: 10)]
                         : null)),
             const SizedBox(height: 3),
             Text(items[i].$2,
