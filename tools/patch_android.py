@@ -54,3 +54,8 @@ if "proguard-rules.pro" not in s:
     g.write_text(s)
 
 print('patched', g)
+import glob
+for f in glob.glob('android/app/src/main/res/values*/styles.xml'):
+    t=pathlib.Path(f);x=t.read_text()
+    x=re.sub(r'(<style name="(?:Launch|Normal)Theme"[^>]*>)',r'\1<item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>',x)
+    t.write_text(x)

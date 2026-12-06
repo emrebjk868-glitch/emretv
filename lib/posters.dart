@@ -536,6 +536,6 @@ class _PosterFallback extends StatelessWidget {
   const _PosterFallback({required this.title, required this.fallback});
   @override Widget build(BuildContext context) {
     if (title.trim().isEmpty) return fallback;
-    return Container(color: const Color(0xFF1F1618), padding: const EdgeInsets.all(10), alignment: Alignment.center, child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)));
+    return Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A1218), Color(0xFF14090B)])), padding: const EdgeInsets.all(10), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.movie_outlined, color: Colors.white38, size: 36), const SizedBox(height: 8), Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12))]));
   }
 }
