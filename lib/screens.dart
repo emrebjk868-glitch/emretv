@@ -435,8 +435,10 @@ class _CatState extends State<CategoryList> {
               () => x.categories(kind),
               (l) {
                 final hid = Store.hidden(kind);
-                final shown =
-                    edit ? l : l.where((c) => !hid.contains(c.id)).toList();
+                final baseShown = edit ? l : l.where((c) => !hid.contains(c.id)).toList();
+                final shown = (!edit && kind != Kind.live)
+                    ? [Category(id: '', name: 'Tümü'), ...baseShown]
+                    : baseShown;
                 return Searchable<Category>(
                     shown,
                     (c) => c.name,
