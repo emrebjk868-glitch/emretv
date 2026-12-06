@@ -83,8 +83,8 @@ class _PlayerState extends State<PlayerScreen> {
                 ['interpolation', 'no'],
                 ['video-sync', 'audio'],
                 ['cache', 'yes'],
-                ['demuxer-max-bytes', '64MiB'],
-                ['demuxer-readahead-secs', '8'],
+                ['demuxer-max-bytes', '32MiB'],
+                ['demuxer-readahead-secs', '5'],
               ]
             : const [
                 ['hwdec', 'auto-safe'],
@@ -96,8 +96,8 @@ class _PlayerState extends State<PlayerScreen> {
                 ['video-sync', 'display-resample'],
                 ['interpolation', 'no'],
                 ['cache', 'yes'],
-                ['demuxer-max-bytes', '96MiB'],
-                ['demuxer-readahead-secs', '12'],
+                ['demuxer-max-bytes', '64MiB'],
+                ['demuxer-readahead-secs', '8'],
               ];
         for (final kv in props) {
           try {

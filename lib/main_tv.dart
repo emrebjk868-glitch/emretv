@@ -464,7 +464,8 @@ class _TvHomePageState extends State<TvHomePage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (heroItem != null) TvHero(heroItem, d.x),
+                if (top.isNotEmpty || newMovies.isNotEmpty)
+  TvHero(top.isNotEmpty ? top.take(10).toList() : newMovies.take(10).toList(), d.x),
                 if (top.isNotEmpty) TvRow('En Beğenilenler', top, d.x),
                 if (newMovies.isNotEmpty) TvRow('Yeni Filmler', newMovies, d.x),
                 if (newSeries.isNotEmpty) TvRow('Yeni Diziler', newSeries, d.x),
