@@ -714,4 +714,4 @@ class _FastChannelLogoState extends State<_FastChannelLogo> {
       ),
     );
   }
-}
+})
