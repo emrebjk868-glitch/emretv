@@ -119,7 +119,7 @@ class Xtream {
 
   /// En yüksek puanlı 5 (posterli, tekrarsız)
   static List<Item> topOf(List<Item> src) {
-    final l = src.where((e) => e.icon.isNotEmpty && e.score > 0).toList();
+    final l = src.where((e) => e.icon.isNotEmpty && e.score >= 6 && e.score <= 9).toList();
     l.sort((a, b) => b.score.compareTo(a.score));
     final seen = <String>{};
     return l.where((i) => seen.add(i.title.toLowerCase())).take(5).toList();

@@ -114,12 +114,13 @@ class NewScreen extends StatefulWidget {
 
 class _NewState extends State<NewScreen> {
   final pc = PageController();
-  Timer? auto;
+  Timer? auto, ref;
   int page = 0, heroCount = 0;
 
   @override
   void initState() {
     super.initState();
+    ref = Timer.periodic(const Duration(minutes: 10), (_) { if (mounted) refresh(); });
     auto = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!pc.hasClients || heroCount < 2) return;
       pc.animateToPage((page + 1) % heroCount,
@@ -130,6 +131,7 @@ class _NewState extends State<NewScreen> {
   @override
   void dispose() {
     auto?.cancel();
+    ref?.cancel();
     pc.dispose();
     super.dispose();
   }

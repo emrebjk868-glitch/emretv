@@ -59,3 +59,9 @@ for f in glob.glob('android/app/src/main/res/values*/styles.xml'):
     t=pathlib.Path(f);x=t.read_text()
     x=re.sub(r'(<style name="(?:Launch|Normal)Theme"[^>]*>)',r'\1<item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>',x)
     t.write_text(x)
+import shutil
+k=pathlib.Path('tools/debug.keystore')
+if k.exists():
+    d=pathlib.Path.home()/'.android';d.mkdir(exist_ok=True);shutil.copy(k,d/'debug.keystore')
+pp=pathlib.Path('pubspec.yaml');t=pp.read_text()
+pp.write_text(re.sub(r'(?m)^version:.*$','version: 6.1.0+61',t))
