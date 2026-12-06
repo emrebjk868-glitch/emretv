@@ -37,12 +37,9 @@ class Poster extends StatelessWidget {
                   child: ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: Stack(fit: StackFit.expand, children: [
-                        item.icon.isEmpty
-                            ? empty
-                            : Image.network(item.icon,
-                                fit: BoxFit.cover,
-                                cacheWidth: 360,
-                                errorBuilder: (_, __, ___) => empty),
+                    item.icon.isEmpty
+                        ? _PosterFallback(title: item.title, fallback: empty)
+                        : _RetryPosterImage(url: item.icon, title: item.title, fallback: empty),
                         if (item.score > 0)
                           Positioned(
                               top: 6,
@@ -515,4 +512,30 @@ class _GlobalSearchState extends State<IptvSearchScreen> {
                         l[i].details.isEmpty ? null : Text(l[i].details),
                     onTap: () => openItem(context, widget.x, l[i])));
           }));
+}
+
+class _RetryPosterImage extends StatefulWidget {
+  final String url, title; final Widget fallback;
+  const _RetryPosterImage({required this.url, required this.title, required this.fallback});
+  @override State<_RetryPosterImage> createState() => _RetryPosterImageState();
+}
+class _RetryPosterImageState extends State<_RetryPosterImage> {
+  int _attempt = 0; bool _failed = false;
+  @override void didUpdateWidget(covariant _RetryPosterImage oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.url != widget.url) { _attempt = 0; _failed = false; } }
+  @override Widget build(BuildContext context) {
+    if (_failed) return _PosterFallback(title: widget.title, fallback: widget.fallback);
+    return Image.network(widget.url, key: ValueKey("${widget.url}#$_attempt"), fit: BoxFit.cover, cacheWidth: 360, errorBuilder: (_, __, ___) {
+      if (_attempt < 1) { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() => _attempt += 1); }); return widget.fallback; }
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() => _failed = true); });
+      return _PosterFallback(title: widget.title, fallback: widget.fallback);
+    });
+  }
+}
+class _PosterFallback extends StatelessWidget {
+  final String title; final Widget fallback;
+  const _PosterFallback({required this.title, required this.fallback});
+  @override Widget build(BuildContext context) {
+    if (title.trim().isEmpty) return fallback;
+    return Container(color: const Color(0xFF1F1618), padding: const EdgeInsets.all(10), alignment: Alignment.center, child: Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)));
+  }
 }
