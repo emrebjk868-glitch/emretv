@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
@@ -114,6 +116,42 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeState extends State<HomeScreen> {
   int tab = 0;
+  int favRev = 0;
+  final pc = PageController();
+
+  @override
+  void dispose() {
+    pc.dispose();
+    super.dispose();
+  }
+
+  /// Sekmeye kaydırarak git. Uzak sekmede aradakileri yüklemeden komşuya
+  /// atlayıp son adımı animasyonla yapar.
+  void goTab(int i) {
+    if (!pc.hasClients || i == tab) return;
+    final cur = pc.page?.round() ?? tab;
+    if ((i - cur).abs() > 1) pc.jumpToPage(i > cur ? i - 1 : i + 1);
+    pc.animateToPage(i,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic);
+  }
+
+  Widget pageFor(int t) {
+    switch (t) {
+      case 0:
+        return NewScreen(widget.x);
+      case 1:
+        return LiveHome(widget.x);
+      case 2:
+      case 3:
+        return CategoryList(widget.x, Kind.values[t - 1], key: ValueKey(t));
+      case 4:
+        return ItemList(widget.x, Store.favorites(),
+            key: ValueKey('fav$favRev'), onChanged: () => setState(() {}));
+      default:
+        return DiscoverScreen(widget.x);
+    }
+  }
 
   @override
   void initState() {
@@ -242,20 +280,19 @@ class _HomeState extends State<HomeScreen> {
                               builder: (_) => const LoginScreen()));
                     })
               ]),
-          body: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              child: KeyedSubtree(key: ValueKey(tab), child: tab == 5
-              ? DiscoverScreen(widget.x)
-              : tab == 0
-                  ? NewScreen(widget.x)
-                  : tab == 1
-                      ? LiveHome(widget.x)
-                      : tab < 4
-                          ? CategoryList(widget.x, Kind.values[tab - 1],
-                              key: ValueKey(tab))
-                          : ItemList(widget.x, Store.favorites(),
-                              onChanged: () => setState(() {})))),
-          bottomNavigationBar: FancyNav(tab, (i) => setState(() => tab = i)),
+          body: PageView.builder(
+              controller: pc,
+              itemCount: 6,
+              physics: const BouncingScrollPhysics(),
+              onPageChanged: (i) {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  tab = i;
+                  if (i == 4) favRev++;
+                });
+              },
+              itemBuilder: (_, i) => KeepAlivePage(pageFor(i))),
+          bottomNavigationBar: FancyNav(tab, goTab, pc: pc),
         ));
   }
 }
@@ -474,10 +511,29 @@ class _ItemState extends State<ItemList> {
           onTap: () => open(i)));
 }
 
+class KeepAlivePage extends StatefulWidget {
+  final Widget child;
+  const KeepAlivePage(this.child, {super.key});
+  @override
+  State<KeepAlivePage> createState() => _KeepState();
+}
+
+class _KeepState extends State<KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 class FancyNav extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
-  const FancyNav(this.index, this.onTap, {super.key});
+  final PageController? pc;
+  const FancyNav(this.index, this.onTap, {this.pc, super.key});
 
   static const items = [
     (Icons.new_releases, 'Yeni'),
@@ -488,68 +544,109 @@ class FancyNav extends StatelessWidget {
     (Icons.explore, 'Keşfet'),
   ];
 
+  double _pos() {
+    final c = pc;
+    if (c != null && c.hasClients && c.position.hasPixels) {
+      return (c.page ?? index.toDouble())
+          .clamp(0.0, items.length - 1.0)
+          .toDouble();
+    }
+    return index.toDouble();
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
       top: false,
       child: Container(
           margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-          padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-              color: const Color(0xEE140708),
               borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: Colors.white12),
               boxShadow: const [
                 BoxShadow(color: Color(0x55E53935), blurRadius: 18)
               ]),
-          child: Row(children: [
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(30),
+              child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                          color: const Color(0xB3140708),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: Colors.white12)),
+                      child: LayoutBuilder(
+                          builder: (_, cs) => AnimatedBuilder(
+                              animation: pc ?? const AlwaysStoppedAnimation(0),
+                              builder: (_, __) =>
+                                  _bar(cs.maxWidth / items.length, _pos()))))))));
+
+  Widget _bar(double w, double p) {
+    // Sıvı cam: sekmeler arasında giderken hap şekli esner
+    final frac = p - p.floorToDouble();
+    final stretch = math.sin(math.pi * frac) * w * 0.55;
+    // Yeni sekmesine yaklaştıkça hap altın sarısına döner
+    final g = (1 - p).clamp(0.0, 1.0).toDouble();
+    return SizedBox(
+        height: 52,
+        child: Stack(children: [
+          Positioned(
+              left: p * w - stretch / 2,
+              width: w + stretch,
+              top: 0,
+              bottom: 0,
+              child: Container(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(const Color(0xFFEF5350),
+                                const Color(0xFFFFD54F), g)!,
+                            Color.lerp(const Color(0xFF8E0E14),
+                                const Color(0xFFFF8F00), g)!
+                          ]),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white24),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Color.lerp(const Color(0x88E53935),
+                                const Color(0xAAFFB300), g)!,
+                            blurRadius: 12,
+                            offset: const Offset(0, 3))
+                      ]))),
+          Row(children: [
             for (var i = 0; i < items.length; i++)
-              Expanded(
-                  child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        onTap(i);
-                      },
-                      child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                              gradient: i == index
-                                  ? const LinearGradient(
-                                      colors: [Color(0xFFE53935), Color(0xFF8E0E14)])
-                                  : null,
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: i == index
-                                  ? const [
-                                      BoxShadow(
-                                          color: Color(0x88E53935),
-                                          blurRadius: 12,
-                                          offset: Offset(0, 3))
-                                    ]
-                                  : null),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            AnimatedScale(
-                                scale: i == index ? 1.25 : 1.0,
-                                duration: const Duration(milliseconds: 350),
-                                curve: Curves.easeOutBack,
-                                child: Icon(items[i].$1,
-                                    size: 24,
-                                    color: i == index
-                                        ? Colors.white
-                                        : Colors.white54)),
-                            const SizedBox(height: 3),
-                            AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 300),
-                                style: TextStyle(
-                                    fontSize: i == index ? 11 : 10,
-                                    fontWeight: i == index
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    color: i == index
-                                        ? Colors.white
-                                        : Colors.white54),
-                                child: Text(items[i].$2)),
-                          ]))))
+              Expanded(child: _cell(i, (1 - (p - i).abs()).clamp(0.0, 1.0).toDouble())),
+          ]),
+        ]));
+  }
+
+  Widget _cell(int i, double t) {
+    // Yeni: seçili değilken altın sarısı (dikkat çeker), seçiliyken koyu
+    final on = i == 0 ? const Color(0xFF3B2600) : Colors.white;
+    final off = i == 0 ? const Color(0xFFFFC107) : Colors.white54;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onTap(i),
+      child: SizedBox(
+          height: 52,
+          child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Transform.scale(
+                scale: 1 + 0.22 * t,
+                child: Icon(items[i].$1,
+                    size: 24,
+                    color: Color.lerp(off, on, t),
+                    shadows: i == 0 && t < 1
+                        ? const [Shadow(color: Color(0xAAFFB300), blurRadius: 10)]
+                        : null)),
+            const SizedBox(height: 3),
+            Text(items[i].$2,
+                style: TextStyle(
+                    fontSize: 10 + t,
+                    fontWeight: t > 0.5 ? FontWeight.w700 : FontWeight.w400,
+                    color: Color.lerp(off, on, t))),
           ])));
+  }
 }

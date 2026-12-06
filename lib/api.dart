@@ -31,6 +31,19 @@ class Item {
     return first.length > 3 ? first : name;
   }
 
+  /// Gerçek puan: addaki "| 2026 | 5.2 |" kısmından; panelin rating alanı
+  /// (102.0, 10.0 gibi) güvenilmez, yalnızca 0-10 arası makul değerse yedek.
+  double get score {
+    for (final p in name.split('|').skip(1)) {
+      final t = p.trim();
+      if (RegExp(r'^\d{1,2}([.,]\d)?$').hasMatch(t)) {
+        final v = double.tryParse(t.replaceAll(',', '.')) ?? 0;
+        if (v > 0 && v <= 10) return v;
+      }
+    }
+    return (rating > 0 && rating < 10) ? rating : 0;
+  }
+
   String get details => title == name
       ? ''
       : name
@@ -106,8 +119,8 @@ class Xtream {
 
   /// En yüksek puanlı 5 (posterli, tekrarsız)
   static List<Item> topOf(List<Item> src) {
-    final l = src.where((e) => e.icon.isNotEmpty && e.rating > 0).toList();
-    l.sort((a, b) => b.rating.compareTo(a.rating));
+    final l = src.where((e) => e.icon.isNotEmpty && e.score > 0).toList();
+    l.sort((a, b) => b.score.compareTo(a.score));
     final seen = <String>{};
     return l.where((i) => seen.add(i.title.toLowerCase())).take(5).toList();
   }

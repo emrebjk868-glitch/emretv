@@ -10,15 +10,16 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.24.5'
           channel: stable
       - run: flutter create --platforms=android --org com.emre --project-name emretv .
       - run: python3 tools/patch_android.py
       - run: cp -r icons/* android/app/src/main/res/
       - run: flutter pub get
-      - run: LINT_PRINT_STACKTRACE=true flutter build apk --release
+      - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: EmreTV

@@ -43,7 +43,7 @@ class Poster extends StatelessWidget {
                                 fit: BoxFit.cover,
                                 cacheWidth: 360,
                                 errorBuilder: (_, __, ___) => empty),
-                        if (item.rating > 0)
+                        if (item.score > 0)
                           Positioned(
                               top: 6,
                               left: 6,
@@ -53,7 +53,7 @@ class Poster extends StatelessWidget {
                                   decoration: BoxDecoration(
                                       color: const Color(0xE6B71C1C),
                                       borderRadius: BorderRadius.circular(8)),
-                                  child: Text(item.rating.toStringAsFixed(1),
+                                  child: Text(item.score.toStringAsFixed(1),
                                       style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700)))),
