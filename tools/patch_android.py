@@ -24,4 +24,31 @@ else:
     s = s.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
     s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
 g.write_text(s)
+
+pg = a / "app/proguard-rules.pro"
+pg_rules = """-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+"""
+if pg.exists():
+    cur = pg.read_text()
+    for line in pg_rules.strip().splitlines():
+        if line not in cur:
+            cur += "\n" + line + "\n"
+    pg.write_text(cur)
+else:
+    pg.write_text(pg_rules)
+
+if "proguard-rules.pro" not in s:
+    if kts:
+        s = s.replace(
+            "getDefaultProguardFile(\"proguard-android-optimize.txt\")",
+            'getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"',
+        )
+    else:
+        s = s.replace(
+            "getDefaultProguardFile('proguard-android-optimize.txt')",
+            "getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+        )
+    g.write_text(s)
+
 print('patched', g)
