@@ -21,6 +21,14 @@ class _PlayerState extends State<PlayerScreen> {
   late final controller = VideoController(player);
   StreamSubscription? sub, qualitySub;
   Timer? qualityTimer, sleepTimer;
+  late final bool Function(KeyEvent) _tvKey = (e) {
+    if (e is! KeyDownEvent) return false;
+    final k = e.logicalKey, r = LogicalKeyboardKey.arrowRight;
+    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) { player.playOrPause(); return true; }
+    if (k != r && k != LogicalKeyboardKey.arrowLeft) return false;
+    player.seek(player.state.position + Duration(seconds: k == r ? 10 : -10));
+    return true;
+  };
   String quality = '';
   bool showQuality = false;
   bool ready = false, closed = false;
@@ -129,6 +137,7 @@ class _PlayerState extends State<PlayerScreen> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight
     ]);
+    HardwareKeyboard.instance.addHandler(_tvKey);
     watchQuality();
     start();
   }
@@ -173,6 +182,7 @@ class _PlayerState extends State<PlayerScreen> {
     sub?.cancel();
     qualitySub?.cancel();
     qualityTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(_tvKey);
     sleepTimer?.cancel();
     player.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

@@ -629,10 +629,19 @@ class FancyNav extends StatelessWidget {
     // Yeni: seçili değilken altın sarısı (dikkat çeker), seçiliyken koyu
     final on = i == 0 ? const Color(0xFF3B2600) : Colors.white;
     final off = i == 0 ? const Color(0xFFFFC107) : Colors.white54;
-    return GestureDetector(
+    return Focus(
+      onKeyEvent: (n, e) {
+        if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.select) { onTap(i); return KeyEventResult.handled; }
+        return KeyEventResult.ignored;
+      },
+      child: Builder(builder: (ctx) {
+        final f = Focus.of(ctx).hasFocus;
+        return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onTap(i),
-      child: SizedBox(
+      child: Container(
+          decoration: f ? BoxDecoration(border: Border.all(color: Colors.white, width: 2), borderRadius: BorderRadius.circular(24)) : null,
+          child: SizedBox(
           height: 52,
           child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -651,7 +660,8 @@ class FancyNav extends StatelessWidget {
                     fontSize: 10 + t,
                     fontWeight: t > 0.5 ? FontWeight.w700 : FontWeight.w400,
                     color: Color.lerp(off, on, t))),
-          ])));
+          ]))));
+      }));
   }
 }
 
