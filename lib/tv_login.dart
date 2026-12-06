@@ -1,6 +1,6 @@
 part of 'main_tv.dart';
 
-// TV giris ekrani: klavyedeki tik tusu sonraki alana gecer
+// TV giris ekrani: tik/OK sonraki alana gecer, yukari/asagi ok alanlar arasi gezer
 class TvLogin extends StatefulWidget {
   const TvLogin({super.key});
   @override
@@ -13,11 +13,30 @@ class _TvLoginState extends State<TvLogin> {
       p = TextEditingController();
   bool busy = false;
 
+  late final List<FocusNode> nodes = [_node(0), _node(1), _node(2)];
+
+  // Yukari/asagi ok tuslari alanlar arasinda odak tasir
+  FocusNode _node(int i) => FocusNode(onKeyEvent: (n, e) {
+        if (e is! KeyDownEvent) return KeyEventResult.ignored;
+        if (e.logicalKey == LogicalKeyboardKey.arrowDown && i < 2) {
+          nodes[i + 1].requestFocus();
+          return KeyEventResult.handled;
+        }
+        if (e.logicalKey == LogicalKeyboardKey.arrowUp && i > 0) {
+          nodes[i - 1].requestFocus();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      });
+
   @override
   void dispose() {
     s.dispose();
     u.dispose();
     p.dispose();
+    for (final n in nodes) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -42,19 +61,25 @@ class _TvLoginState extends State<TvLogin> {
     }
   }
 
-  Widget field(TextEditingController c, String label,
-          {bool hide = false, bool last = false}) =>
+  Widget field(int i, TextEditingController c, String label,
+          {bool hide = false}) =>
       Padding(
           padding: EdgeInsets.only(bottom: _s(context, 16)),
           child: TextField(
               controller: c,
+              focusNode: nodes[i],
               obscureText: hide,
               autocorrect: false,
               enableSuggestions: false,
               textInputAction:
-                  last ? TextInputAction.done : TextInputAction.next,
-              onSubmitted: (_) {
-                if (last) submit();
+                  i == 2 ? TextInputAction.done : TextInputAction.next,
+              // Klavyedeki tik: sonraki alana gec, son alanda giris yap
+              onEditingComplete: () {
+                if (i == 2) {
+                  submit();
+                } else {
+                  nodes[i + 1].requestFocus();
+                }
               },
               style: TextStyle(fontSize: _s(context, 22)),
               decoration: InputDecoration(
@@ -80,9 +105,9 @@ class _TvLoginState extends State<TvLogin> {
                           fontWeight: FontWeight.w800)),
                 ]),
                 SizedBox(height: _s(context, 28)),
-                field(s, 'Sunucu linki (http://...:port)'),
-                field(u, 'Kullanıcı adı'),
-                field(p, 'Şifre', hide: true, last: true),
+                field(0, s, 'Sunucu linki (http://...:port)'),
+                field(1, u, 'Kullanıcı adı'),
+                field(2, p, 'Şifre', hide: true),
                 SizedBox(height: _s(context, 8)),
                 TvTile(
                     onTap: submit,
