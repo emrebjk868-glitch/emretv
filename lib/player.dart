@@ -29,7 +29,10 @@ class _PlayerState extends State<PlayerScreen> {
   late final bool Function(KeyEvent) _tvKey = (e) {
     if (e is! KeyDownEvent) return false;
     final k = e.logicalKey, r = LogicalKeyboardKey.arrowRight;
-    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) { player.playOrPause(); return true; }
+    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) {
+      player.playOrPause();
+      return true;
+    }
     if (k != r && k != LogicalKeyboardKey.arrowLeft) return false;
     player.seek(player.state.position + Duration(seconds: k == r ? 10 : -10));
     return true;
@@ -63,6 +66,27 @@ class _PlayerState extends State<PlayerScreen> {
         if (mounted) setState(() => showQuality = false);
       });
     });
+  }
+
+  Future<void> _tunePlayerQuality() async {
+    try {
+      final dynamic p = player.platform;
+      if (p != null) {
+        for (final kv in const [
+          ['hwdec', 'auto-safe'],
+          ['scale', 'ewa_lanczossharp'],
+          ['cscale', 'ewa_lanczossharp'],
+          ['dscale', 'catmull_rom'],
+          ['video-sync', 'display-resample'],
+          ['interpolation', 'yes'],
+          ['tscale', 'oversample'],
+        ]) {
+          try {
+            await p.setProperty(kv[0], kv[1]);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
   }
 
   void setSleep(int m) {
@@ -108,7 +132,6 @@ class _PlayerState extends State<PlayerScreen> {
     final p = player.state.position.inSeconds;
     final total = player.state.duration.inSeconds;
     if (!ready || live || p <= 0) return;
-    // Sona yaklaşıldıysa baştan başlasın
     Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p);
   }
 
@@ -120,7 +143,6 @@ class _PlayerState extends State<PlayerScreen> {
     try {
       text = utf8.decode(bytes);
     } on FormatException {
-      // Eski Türkçe altyazılar (Windows-1254)
       text = latin1
           .decode(bytes)
           .replaceAll('ð', 'ğ')
@@ -147,34 +169,12 @@ class _PlayerState extends State<PlayerScreen> {
     start();
   }
 
-  Future<void> _tunePlayerQuality() async {
-    try {
-      final dynamic p = player.platform;
-      if (p != null) {
-        for (final kv in const [
-          ['hwdec', 'auto-safe'],
-          ['scale', 'ewa_lanczossharp'],
-          ['cscale', 'ewa_lanczossharp'],
-          ['dscale', 'catmull_rom'],
-          ['video-sync', 'display-resample'],
-          ['interpolation', 'yes'],
-          ['tscale', 'oversample'],
-        ]) {
-          try {
-            await p.setProperty(kv[0], kv[1]);
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
-  }
-
   Future<void> start() async {
     if (live) Store.setLastLive(widget.item);
     final saved = live ? 0 : Store.position(widget.item);
     await _tunePlayerQuality();
     await player.open(Media(widget.url));
     if (saved > 10) {
-      // Video gerçekten başlayana kadar bekle, sonra atla
       for (var i = 0; i < 100; i++) {
         if (closed) return;
         if (player.state.duration.inSeconds > saved &&
@@ -255,63 +255,74 @@ class _PlayerState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final bar = MaterialVideoControlsThemeData(
-        displaySeekBar: !live,
-        seekOnDoubleTap: !live,
-        // Sol yarıda yukarı-aşağı: parlaklık, sağ yarıda: ses
-        volumeGesture: true,
-        brightnessGesture: true,
-        seekGesture: !live,
-        topButtonBar: [
-          MaterialCustomButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => Navigator.pop(this.context)),
-          Expanded(
-              child: Text(widget.item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white))),
-          MaterialCustomButton(
-              icon: const Icon(Icons.bedtime), onPressed: sleepMenu),
-          MaterialCustomButton(
-              icon: const Icon(Icons.aspect_ratio), onPressed: nextFit),
-          MaterialCustomButton(
-              icon: const Icon(Icons.subtitles), onPressed: tracks),
-        ],
-        bottomButtonBar: [
-          if (live)
-            const Text('● CANLI', style: TextStyle(color: Colors.redAccent))
-          else
-            const MaterialPositionIndicator(),
-        ]);
+      displaySeekBar: !live,
+      seekOnDoubleTap: !live,
+      volumeGesture: true,
+      brightnessGesture: true,
+      seekGesture: !live,
+      topButtonBar: [
+        MaterialCustomButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(this.context)),
+        Expanded(
+            child: Text(widget.item.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white))),
+        MaterialCustomButton(
+            icon: const Icon(Icons.bedtime), onPressed: sleepMenu),
+        MaterialCustomButton(
+            icon: const Icon(Icons.aspect_ratio), onPressed: nextFit),
+        MaterialCustomButton(
+            icon: const Icon(Icons.subtitles), onPressed: tracks),
+      ],
+      bottomButtonBar: [
+        if (live)
+          const Text('● CANLI', style: TextStyle(color: Colors.redAccent))
+        else
+          const MaterialPositionIndicator(),
+      ],
+    );
+
     return Scaffold(
-        backgroundColor: Colors.black,
-        body: MaterialVideoControlsTheme(
-            normal: bar,
-            fullscreen: bar,
-            child: Stack(children: [
-              Positioned.fill(
-                  child: Video(
-                      key: ValueKey(fit),
-                      controller: controller,
-                      fit: fits[fit])),
-              Positioned(
-                  left: 16,
-                  top: 64,
-                  child: IgnorePointer(
-                      child: AnimatedOpacity(
-                          opacity: showQuality ? 1 : 0,
-                          duration: const Duration(milliseconds: 300),
-                          child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                  color: Colors.black54,
-                                  borderRadius: BorderRadius.circular(8)),
-                              child: Text(quality,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold)))))),
-            ]),
+      backgroundColor: Colors.black,
+      body: MaterialVideoControlsTheme(
+        normal: bar,
+        fullscreen: bar,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Video(
+                key: ValueKey(fit),
+                controller: controller,
+                fit: fits[fit],
+              ),
+            ),
+            Positioned(
+              left: 16,
+              top: 64,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: showQuality ? 1 : 0,
+                  duration: const Duration(milliseconds: 300),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      quality,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             _TvHudOverlay(
               player: player,
               live: live,
@@ -319,10 +330,12 @@ class _PlayerState extends State<PlayerScreen> {
               onTracks: tracks,
               onSleep: sleepMenu,
             ),
-          ])));
+          ],
+        ),
+      ),
+    );
   }
 }
-
 
 class _TvHudOverlay extends StatelessWidget {
   final Player player;
@@ -370,10 +383,20 @@ class _TvHudOverlay extends StatelessWidget {
                 initialData: player.state.duration,
                 builder: (context, durSnap) {
                   final dur = durSnap.data ?? player.state.duration;
-                  final maxMs = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
-                  final curMs = pos.inMilliseconds.clamp(0, dur.inMilliseconds > 0 ? dur.inMilliseconds : pos.inMilliseconds).toDouble();
+                  final maxMs = dur.inMilliseconds > 0
+                      ? dur.inMilliseconds.toDouble()
+                      : 1.0;
+                  final curMs = pos.inMilliseconds
+                      .clamp(
+                        0,
+                        dur.inMilliseconds > 0
+                            ? dur.inMilliseconds
+                            : pos.inMilliseconds,
+                      )
+                      .toDouble();
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: Colors.black.withOpacity(0.76),
                       borderRadius: BorderRadius.circular(14),
@@ -389,12 +412,14 @@ class _TvHudOverlay extends StatelessWidget {
                               activeTrackColor: const Color(0xFFE53935),
                               inactiveTrackColor: Colors.white24,
                               thumbColor: Colors.white,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                              thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 7),
                             ),
                             child: Slider(
                               value: curMs.clamp(0.0, maxMs),
                               max: maxMs,
-                              onChanged: (v) => player.seek(Duration(milliseconds: v.round())),
+                              onChanged: (v) => player
+                                  .seek(Duration(milliseconds: v.round())),
                             ),
                           ),
                         Row(
@@ -403,16 +428,24 @@ class _TvHudOverlay extends StatelessWidget {
                               tooltip: playing ? 'Duraklat' : 'Oynat',
                               iconSize: 30,
                               color: Colors.white,
-                              icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_filled),
+                              icon: Icon(playing
+                                  ? Icons.pause_circle_filled
+                                  : Icons.play_circle_filled),
                               onPressed: () => player.playOrPause(),
                             ),
                             const SizedBox(width: 6),
                             if (live)
-                              const Text('● CANLI', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold))
+                              const Text('● CANLI',
+                                  style: TextStyle(
+                                      color: Colors.redAccent,
+                                      fontWeight: FontWeight.bold))
                             else
                               Text(
                                 '${_fmt(pos)} / ${_fmt(dur)}',
-                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600),
                               ),
                             const Spacer(),
                             IconButton(
@@ -444,6 +477,6 @@ class _TvHudOverlay extends StatelessWidget {
           );
         },
       ),
-    ;
+    );
   }
 }
