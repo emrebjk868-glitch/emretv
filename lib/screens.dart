@@ -472,7 +472,7 @@ class _CatState extends State<CategoryList> {
 }
 
 class ItemList extends StatefulWidget {
-  final Xtrean x;
+  final x = widget.x;
   final List<Item> items;
   final VoidCallback? onChanged;
   const ItemList(this.x, this.items, {this.onChanged, super.key});
@@ -485,9 +485,9 @@ class _ItemListState extends State<ItemList> {
   void open(Item i) {
     if (i.kind == Kind.live) {
       Store.setLastLive(i);
-      go(context, PlayerScreen(widget.x, i));
+      await openItem(context, widget.x, i);
     } else {
-      go(context, DetailScreen(widget.x, i));
+      await openItem(context, widget.x, i);
     }
   }
 
