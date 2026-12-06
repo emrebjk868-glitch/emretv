@@ -18,7 +18,12 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerState extends State<PlayerScreen> {
   final player = Player();
-  late final controller = VideoController(player);
+  late final controller = VideoController(
+    player,
+    configuration: const VideoControllerConfiguration(
+      enableHardwareAcceleration: true,
+    ),
+  );
   StreamSubscription? sub, qualitySub;
   Timer? qualityTimer, sleepTimer;
   late final bool Function(KeyEvent) _tvKey = (e) {
@@ -142,9 +147,31 @@ class _PlayerState extends State<PlayerScreen> {
     start();
   }
 
+  Future<void> _tunePlayerQuality() async {
+    try {
+      final dynamic p = player.platform;
+      if (p != null) {
+        for (final kv in const [
+          ['hwdec', 'auto-safe'],
+          ['scale', 'ewa_lanczossharp'],
+          ['cscale', 'ewa_lanczossharp'],
+          ['dscale', 'catmull_rom'],
+          ['video-sync', 'display-resample'],
+          ['interpolation', 'yes'],
+          ['tscale', 'oversample'],
+        ]) {
+          try {
+            await p.setProperty(kv[0], kv[1]);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> start() async {
     if (live) Store.setLastLive(widget.item);
     final saved = live ? 0 : Store.position(widget.item);
+    await _tunePlayerQuality();
     await player.open(Media(widget.url));
     if (saved > 10) {
       // Video gerçekten başlayana kadar bekle, sonra atla
@@ -284,6 +311,139 @@ class _PlayerState extends State<PlayerScreen> {
                                   style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold)))))),
-            ])));
+            ]),
+            _TvHudOverlay(
+              player: player,
+              live: live,
+              onToggleFit: nextFit,
+              onTracks: tracks,
+              onSleep: sleepMenu,
+            ),
+          ])));
+  }
+}
+
+
+class _TvHudOverlay extends StatelessWidget {
+  final Player player;
+  final bool live;
+  final VoidCallback onToggleFit;
+  final VoidCallback onTracks;
+  final VoidCallback onSleep;
+  const _TvHudOverlay({
+    required this.player,
+    required this.live,
+    required this.onToggleFit,
+    required this.onTracks,
+    required this.onSleep,
+  });
+
+  String _fmt(Duration d) {
+    final totalSec = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final h = totalSec ~/ 3600;
+    final m = (totalSec % 3600) ~/ 60;
+    final s = totalSec % 60;
+    if (h > 0) {
+      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: 14,
+      child: StreamBuilder<bool>(
+        stream: player.stream.playing,
+        initialData: player.state.playing,
+        builder: (context, playSnap) {
+          final playing = playSnap.data ?? player.state.playing;
+          return StreamBuilder<Duration>(
+            stream: player.stream.position,
+            initialData: player.state.position,
+            builder: (context, posSnap) {
+              final pos = posSnap.data ?? player.state.position;
+              return StreamBuilder<Duration>(
+                stream: player.stream.duration,
+                initialData: player.state.duration,
+                builder: (context, durSnap) {
+                  final dur = durSnap.data ?? player.state.duration;
+                  final maxMs = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
+                  final curMs = pos.inMilliseconds.clamp(0, dur.inMilliseconds > 0 ? dur.inMilliseconds : pos.inMilliseconds).toDouble();
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.76),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!live)
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 4,
+                              activeTrackColor: const Color(0xFFE53935),
+                              inactiveTrackColor: Colors.white24,
+                              thumbColor: Colors.white,
+                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                            ),
+                            child: Slider(
+                              value: curMs.clamp(0.0, maxMs),
+                              max: maxMs,
+                              onChanged: (v) => player.seek(Duration(milliseconds: v.round())),
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            IconButton(
+                              tooltip: playing ? 'Duraklat' : 'Oynat',
+                              iconSize: 30,
+                              color: Colors.white,
+                              icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_filled),
+                              onPressed: () => player.playOrPause(),
+                            ),
+                            const SizedBox(width: 6),
+                            if (live)
+                              const Text('● CANLI', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold))
+                            else
+                              Text(
+                                '${_fmt(pos)} / ${_fmt(dur)}',
+                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: 'Uyku zamanlayıcısı',
+                              color: Colors.white70,
+                              icon: const Icon(Icons.bedtime),
+                              onPressed: onSleep,
+                            ),
+                            IconButton(
+                              tooltip: 'Görüntü oranı',
+                              color: Colors.white70,
+                              icon: const Icon(Icons.aspect_ratio),
+                              onPressed: onToggleFit,
+                            ),
+                            IconButton(
+                              tooltip: 'Ses ve altyazı',
+                              color: Colors.white70,
+                              icon: const Icon(Icons.subtitles),
+                              onPressed: onTracks,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    ;
   }
 }

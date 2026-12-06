@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'discover.dart';
 import 'posters.dart';
 import 'screens.dart';
 import 'store.dart';
@@ -145,13 +146,13 @@ Widget _img(BuildContext c, Item i) {
         padding: const EdgeInsets.all(8),
         child: Image.network(i.icon,
             fit: BoxFit.contain,
-            cacheWidth: 200,
+            cacheWidth: 320,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) => ph()));
   }
   return Image.network(i.icon,
       fit: BoxFit.cover,
-      cacheWidth: 300,
+      cacheWidth: 600,
       gaplessPlayback: true,
       errorBuilder: (_, __, ___) => ph());
 }
@@ -391,43 +392,90 @@ class TvHero extends StatelessWidget {
 
 // ---------------------------------------------------------------- ana ekran
 
-class TvHomePage extends StatelessWidget {
+class TvHomePage extends StatefulWidget {
   final TvData d;
   const TvHomePage(this.d, {super.key});
-
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<List<Item>>>(
-      future: d.both,
-      builder: (c, s) {
-        if (s.hasError) {
-          return _msg(
-              'Yüklenemedi. Bağlantını kontrol edip uygulamayı yeniden aç.');
-        }
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        final m = s.data![0], se = s.data![1];
-        final top = Xtream.topOf(m);
-        final hero = top.isNotEmpty ? top.first : (m.isNotEmpty ? m.first : null);
-        final rows = <MapEntry<String, List<Item>>>[
-          MapEntry('Kaldığın yerden devam et', Store.recent()),
-          MapEntry('Favori kanallar',
-              Store.favorites().where((i) => i.kind == Kind.live).toList()),
-          MapEntry('Popüler filmler', top),
-          MapEntry('Popüler diziler', Xtream.topOf(se)),
-          MapEntry('Yeni eklenen filmler', Xtream.newestOf(m).take(30).toList()),
-          MapEntry('Yeni eklenen diziler', Xtream.newestOf(se).take(30).toList()),
-        ];
-        return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
-          if (hero != null) TvHero(hero, d.x),
-          for (final r in rows)
-            if (r.value.isNotEmpty) TvRow(r.key, r.value, d.x),
-        ]);
-      });
+  State<TvHomePage> createState() => _TvHomePageState();
 }
 
-// ---------------------------------------------------------------- canli tv
+class _TvHomePageState extends State<TvHomePage> {
+  int _rev = 0;
 
-// ---------------------------------------------------------------- film / dizi
+  void _reload() {
+    setState(() {
+      _rev++;
+    });
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.d;
+    return ListView(
+      key: ValueKey(_rev),
+      padding: const EdgeInsets.only(bottom: 40),
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(_s(context, 40), _s(context, 18), _s(context, 40), _s(context, 4)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Güncel İçerikler',
+                  style: TextStyle(color: Colors.white, fontSize: _s(context, 20), fontWeight: FontWeight.w700)),
+              TvTile(
+                scale: 1.05,
+                onTap: _reload,
+                builder: (c, f) => Container(
+                  padding: EdgeInsets.symmetric(horizontal: _s(c, 16), vertical: _s(c, 8)),
+                  decoration: BoxDecoration(
+                    color: f ? Colors.white : const Color(0xFF1E1E28),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: f ? Colors.white : Colors.white24),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.refresh_rounded, size: _s(c, 18), color: f ? Colors.black : Colors.white),
+                      const SizedBox(width: 6),
+                      Text('Güncelle',
+                          style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        FutureBuilder<List<List<Item>>>(
+          future: d.both,
+          builder: (c, s) {
+            if (s.connectionState != ConnectionState.done) {
+              return const SizedBox(height: 260, child: Center(child: CircularProgressIndicator()));
+            }
+            if (s.hasError || !s.hasData) {
+              return _msg('İçerikler yüklenemedi. Güncelle butonuna bas.');
+            }
+            final movies = s.data![0];
+            final series = s.data![1];
+            final top = Xtream.topOf(movies);
+            final newMovies = Xtream.newestOf(movies);
+            final newSeries = Xtream.newestOf(series);
+            final heroItem = top.isNotEmpty ? top.first : (newMovies.isNotEmpty ? newMovies.first : null);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (heroItem != null) TvHero(heroItem, d.x),
+                if (top.isNotEmpty) TvRow('En Beğenilenler', top, d.x),
+                if (newMovies.isNotEmpty) TvRow('Yeni Filmler', newMovies, d.x),
+                if (newSeries.isNotEmpty) TvRow('Yeni Diziler', newSeries, d.x),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
 class TvGrid extends StatefulWidget {
   final TvData d;
   final Kind kind;
@@ -654,6 +702,7 @@ class _TvHomeState extends State<TvHome> {
   late final TvData d = TvData(widget.x);
   static const _icons = [
     Icons.home_rounded,
+    Icons.explore_rounded,
     Icons.live_tv_rounded,
     Icons.movie_rounded,
     Icons.video_library_rounded,
@@ -662,6 +711,7 @@ class _TvHomeState extends State<TvHome> {
   ];
   static const _names = [
     'Ana ekran',
+    'Keşfet',
     'Canlı TV',
     'Filmler',
     'Diziler',
@@ -672,15 +722,17 @@ class _TvHomeState extends State<TvHome> {
   Widget _page() {
     switch (tab) {
       case 1:
-        return TvLive(d, key: const ValueKey(1));
+        return DiscoverScreen(d.x, key: const ValueKey(1));
       case 2:
-        return TvGrid(d, Kind.movie, key: const ValueKey(2));
+        return TvLive(d, key: const ValueKey(2));
       case 3:
-        return TvGrid(d, Kind.series, key: const ValueKey(3));
+        return TvGrid(d, Kind.movie, key: const ValueKey(3));
       case 4:
-        return TvSearch(d, key: const ValueKey(4));
+        return TvGrid(d, Kind.series, key: const ValueKey(4));
       case 5:
-        return TvFav(d.x, key: const ValueKey(5));
+        return TvSearch(d, key: const ValueKey(5));
+      case 6:
+        return TvFav(d.x, key: const ValueKey(6));
       default:
         return TvHomePage(d, key: const ValueKey(0));
     }

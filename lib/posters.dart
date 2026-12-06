@@ -222,6 +222,7 @@ class _NewState extends State<NewScreen> {
                                       const TextStyle(color: Colors.white70)),
                               const SizedBox(height: 8),
                               FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE53935), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
                                   onPressed: () => open(i),
                                   icon: const Icon(Icons.play_arrow),
                                   label: const Text('İncele ve izle')),
@@ -401,6 +402,7 @@ class _DetailState extends State<DetailScreen> {
           const SizedBox(height: 16),
           if (!series) ...[
             FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE53935), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
                 onPressed: () => play(i),
                 icon: const Icon(Icons.play_arrow),
                 label: Text(pos > 10 ? 'Devam et (${time(pos)})' : 'İzle')),
