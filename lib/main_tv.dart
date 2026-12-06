@@ -1,3 +1,18 @@
+import 'player.dart';
+import 'dart:async';
+import 'dart:ui' show ImageFilter;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart';
+import 'discover.dart';
+import 'posters.dart';
+import 'screens.dart';
+import 'store.dart';
+part 'tv_live.dart';
+part 'tv_login.dart';
 
 String _tvBuildUrl(Xtream x, Item item) {
   final u = Uri.encodeComponent(x.user);
@@ -16,7 +31,6 @@ void _tvOpenItem(BuildContext context, Xtream x, Item item) {
   );
 }
 
-
 String _tvStreamUrl(Xtream x, Item item) {
   final u = Uri.encodeComponent(x.user);
   final p = Uri.encodeComponent(x.pass);
@@ -34,22 +48,7 @@ void _openTvItem(BuildContext context, Xtream x, Item item) {
   );
 }
 
-import 'player.dart';
-import 'dart:async';
-import 'dart:ui' show ImageFilter;
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'api.dart';
-import 'discover.dart';
-import 'posters.dart';
-import 'screens.dart';
-import 'store.dart';
 
-part 'tv_live.dart';
-part 'tv_login.dart';
 
 const _bg = Color(0xFF0B0B0F);
 const _red = Color(0xFFE53935);
