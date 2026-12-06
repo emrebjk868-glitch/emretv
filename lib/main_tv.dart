@@ -216,11 +216,10 @@ class _TvTileState extends State<TvTile> {
   @override
   Widget build(BuildContext context) => Focus(
         autofocus: widget.autofocus,
-        // // focus-only action disabled: (v) {
+        onFocusChange: (v) {
           if (!mounted) return;
           setState(() => f = v);
-          if (v) widget.onFocus?.call();
-        },
+                  },
         onKeyEvent: (n, e) {
           if (e is KeyDownEvent &&
               (e.logicalKey == LogicalKeyboardKey.select ||
