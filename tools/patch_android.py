@@ -25,7 +25,7 @@ else:
     s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
 g.write_text(s)
 
-pg = a / "app/proguard-rules.pro"
+pg = a / "proguard-rules.pro"
 pg_rules = """-dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
 """
@@ -39,16 +39,17 @@ else:
     pg.write_text(pg_rules)
 
 if "proguard-rules.pro" not in s:
-    if kts:
+    if "proguard-android-optimize.txt" in s:
         s = s.replace(
-            "getDefaultProguardFile(\"proguard-android-optimize.txt\")",
+            'getDefaultProguardFile("proguard-android-optimize.txt")',
             'getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"',
-        )
-    else:
-        s = s.replace(
+        ).replace(
             "getDefaultProguardFile('proguard-android-optimize.txt')",
             "getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
         )
+    else:
+        extra = '\nandroid { buildTypes { release { proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro" } } }\n'
+        s += extra
     g.write_text(s)
 
 print('patched', g)
