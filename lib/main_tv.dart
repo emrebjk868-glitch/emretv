@@ -3,11 +3,15 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'posters.dart';
 import 'screens.dart';
 import 'store.dart';
+
+part 'tv_live.dart';
+part 'tv_login.dart';
 
 const _bg = Color(0xFF0B0B0F);
 const _red = Color(0xFFE53935);
@@ -53,7 +57,7 @@ class _TvAppState extends State<TvApp> {
   @override
   void initState() {
     super.initState();
-    if (widget.x == null) {
+    if (false) {
       // Giris yapilinca TV arayuzune gec
       t = Timer.periodic(const Duration(seconds: 2), (_) async {
         final a = await Store.account();
@@ -83,7 +87,7 @@ class _TvAppState extends State<TvApp> {
           colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFFD32F2F), brightness: Brightness.dark),
           scaffoldBackgroundColor: _bg),
-      home: widget.x == null ? const LoginScreen() : TvHome(widget.x!));
+      home: widget.x == null ? const TvLogin() : TvHome(widget.x!));
 }
 
 // ---------------------------------------------------------------- veri
@@ -421,225 +425,6 @@ class TvHomePage extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- canli tv
-
-class TvLive extends StatefulWidget {
-  final TvData d;
-  const TvLive(this.d, {super.key});
-  @override
-  State<TvLive> createState() => _TvLiveState();
-}
-
-class _TvLiveState extends State<TvLive> {
-  List<Category> cats = [
-    Category('__fav', 'Favori kanallar'),
-    Category('__rec', 'Son izlenenler')
-  ];
-  Category? cat;
-  Future<List<Item>>? chans;
-  Item? sel;
-  Timer? t;
-
-  @override
-  void initState() {
-    super.initState();
-    cat = cats.first;
-    _load();
-    widget.d.cats(Kind.live).then((l) {
-      if (!mounted) return;
-      final hid = Store.hidden(Kind.live);
-      final real = l.where((c) => !hid.contains(c.id)).toList();
-      setState(() {
-        cats = [...cats, ...real];
-        final noFav = Store.favorites().every((i) => i.kind != Kind.live);
-        if (noFav && real.isNotEmpty) {
-          cat = real.first;
-          _load();
-        }
-      });
-    }).catchError((_) {});
-  }
-
-  @override
-  void dispose() {
-    t?.cancel();
-    super.dispose();
-  }
-
-  void _load() {
-    final c = cat!;
-    if (c.id == '__fav') {
-      chans = Future.value(
-          Store.favorites().where((i) => i.kind == Kind.live).toList());
-    } else if (c.id == '__rec') {
-      chans = Future.value(
-          Store.recent().where((i) => i.kind == Kind.live).toList());
-    } else {
-      chans = widget.d.cat(Kind.live, c.id);
-    }
-  }
-
-  void _pick(Category c, {bool now = false}) {
-    if (cat?.id == c.id) return;
-    t?.cancel();
-    void go() {
-      if (!mounted) return;
-      setState(() {
-        cat = c;
-        sel = null;
-        _load();
-      });
-    }
-
-    if (now) {
-      go();
-    } else {
-      t = Timer(const Duration(milliseconds: 350), go);
-    }
-  }
-
-  Widget _chan(Item it) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(children: [
-        Expanded(
-            child: TvTile(
-                scale: 1.03,
-                onTap: () => openItem(context, widget.d.x, it),
-                onFocus: () => setState(() => sel = it),
-                builder: (c, f) => Container(
-                    padding: EdgeInsets.all(_s(c, 8)),
-                    decoration: BoxDecoration(
-                        color: f ? Colors.white : const Color(0x14FFFFFF),
-                        borderRadius: BorderRadius.circular(10)),
-                    child: Row(children: [
-                      SizedBox(
-                          width: _s(c, 48),
-                          height: _s(c, 48),
-                          child: _img(c, it)),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Text(it.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: f ? Colors.black : Colors.white,
-                                  fontSize: _s(c, 16)))),
-                    ])))),
-        const SizedBox(width: 6),
-        TvTile(
-            scale: 1.15,
-            onTap: () async {
-              await Store.toggle(it);
-              if (!mounted) return;
-              setState(() {
-                if (cat?.id == '__fav') _load();
-              });
-            },
-            builder: (c, f) => Container(
-                padding: EdgeInsets.all(_s(c, 10)),
-                decoration: BoxDecoration(
-                    color: f ? Colors.white : const Color(0x14FFFFFF),
-                    shape: BoxShape.circle),
-                child: Icon(
-                    Store.isFavorite(it)
-                        ? Icons.star_rounded
-                        : Icons.star_border_rounded,
-                    color: Store.isFavorite(it)
-                        ? const Color(0xFFFFC107)
-                        : (f ? Colors.black : Colors.white54),
-                    size: _s(c, 24)))),
-      ]));
-
-  Widget _preview(BuildContext c) {
-    final it = sel;
-    return Container(
-        margin: EdgeInsets.only(bottom: _s(c, 24)),
-        padding: EdgeInsets.all(_s(c, 24)),
-        decoration: BoxDecoration(
-            color: const Color(0x14FFFFFF),
-            borderRadius: BorderRadius.circular(16)),
-        child: it == null
-            ? _msg('Bir kanal seç')
-            : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                SizedBox(
-                    width: _s(c, 160), height: _s(c, 160), child: _img(c, it)),
-                SizedBox(height: _s(c, 16)),
-                Text(it.name,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: _s(c, 24),
-                        fontWeight: FontWeight.w700)),
-                SizedBox(height: _s(c, 10)),
-                Text('OK: tam ekran izle   •   →: favori',
-                    style: TextStyle(
-                        color: Colors.white54, fontSize: _s(c, 14))),
-              ]));
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-      padding: EdgeInsets.fromLTRB(
-          _s(context, 24), _s(context, 24), _s(context, 24), 0),
-      child: Row(children: [
-        SizedBox(
-            width: _s(context, 250),
-            child: ListView.builder(
-                itemCount: cats.length,
-                itemBuilder: (c, i) {
-                  final k = cats[i];
-                  final on = cat?.id == k.id;
-                  return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: TvTile(
-                          scale: 1.03,
-                          onTap: () => _pick(k, now: true),
-                          onFocus: () => _pick(k),
-                          builder: (c, f) => Container(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: _s(c, 12)),
-                              decoration: BoxDecoration(
-                                  color: f
-                                      ? Colors.white
-                                      : on
-                                          ? const Color(0x33E53935)
-                                          : const Color(0x14FFFFFF),
-                                  borderRadius: BorderRadius.circular(10)),
-                              child: Text(k.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      color: f ? Colors.black : Colors.white,
-                                      fontSize: _s(c, 15),
-                                      fontWeight: on
-                                          ? FontWeight.w700
-                                          : FontWeight.w400)))));
-                })),
-        const SizedBox(width: 16),
-        SizedBox(
-            width: _s(context, 430),
-            child: FutureBuilder<List<Item>>(
-                future: chans,
-                builder: (c, s) {
-                  if (s.hasError) return _msg('Kanallar yüklenemedi.');
-                  if (!s.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final l = s.data!;
-                  if (l.isEmpty) {
-                    return _msg(cat?.id == '__fav'
-                        ? 'Favori kanal yok. Bir kanalın sağındaki yıldızda OK’a basarak ekle.'
-                        : 'Bu listede kanal yok.');
-                  }
-                  return ListView.builder(
-                      itemCount: l.length,
-                      itemBuilder: (c, i) => _chan(l[i]));
-                })),
-        const SizedBox(width: 16),
-        Expanded(child: _preview(context)),
-      ]));
-}
 
 // ---------------------------------------------------------------- film / dizi
 
