@@ -17,6 +17,42 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerState extends State<PlayerScreen> {
+  Timer? _hudHideTimer;
+  Timer? _seekHoldTimer;
+  bool _showControls = true;
+
+  void _armHudAutoHide() {
+    _hudHideTimer?.cancel();
+    if (!_showControls) {
+      setState(() => _showControls = true);
+    }
+    _hudHideTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      if (player.state.playing) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _startHoldSeek(int secondsStep) {
+    _armHudAutoHide();
+    _seekHoldTimer?.cancel();
+    _seekHoldTimer = Timer.periodic(const Duration(milliseconds: 220), (_) {
+      if (!mounted) return;
+      final cur = player.state.position;
+      final dur = player.state.duration;
+      var target = cur + Duration(seconds: secondsStep);
+      if (target < Duration.zero) target = Duration.zero;
+      if (dur > Duration.zero && target > dur) target = dur;
+      player.seek(target);
+    });
+  }
+
+  void _stopHoldSeek() {
+    _seekHoldTimer?.cancel();
+    _seekHoldTimer = null;
+  }
+
   final player = Player();
   late final controller = VideoController(
     player,

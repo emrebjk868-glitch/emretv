@@ -1,3 +1,4 @@
+import 'player.dart';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -334,10 +335,18 @@ class _TvHeroState extends State<TvHero> {
     });
   }
 
+  String _streamUrl(Item item) {
+    final u = Uri.encodeComponent(widget.x.user);
+    final p = Uri.encodeComponent(widget.x.pass);
+    final srv = widget.x.server;
+    if (item.kind == Kind.live) {
+      return '$srv/live/$u/$p/${item.id}.${item.ext.isEmpty ? "ts" : item.ext}';
+    }
+    return '$srv/movie/$u/$p/${item.id}.${item.ext.isEmpty ? "mp4" : item.ext}';
+  }
+
   void _openItem(Item item) {
-    final url = item.kind == Kind.live
-        ? widget.x.liveUrl(item.id, item.ext)
-        : widget.x.vodUrl(item.id, item.ext);
+    final url = _streamUrl(item);
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => PlayerScreen(url, item)),
     );
