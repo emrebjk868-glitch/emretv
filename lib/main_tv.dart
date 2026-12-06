@@ -301,96 +301,176 @@ class TvRow extends StatelessWidget {
       ]);
 }
 
-class TvHero extends StatelessWidget {
-  final Item item;
+class TvHero extends StatefulWidget {
+  final List<Item> items;
   final Xtream x;
-  const TvHero(this.item, this.x, {super.key});
-
+  const TvHero(this.items, this.x, {super.key});
   @override
-  Widget build(BuildContext context) => SizedBox(
-      height: _s(context, 340),
-      child: Stack(fit: StackFit.expand, children: [
-        if (item.icon.isNotEmpty)
-          ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-              child: Image.network(item.icon,
-                  fit: BoxFit.cover,
-                  cacheWidth: 200,
-                  errorBuilder: (_, __, ___) => const SizedBox())),
-        const DecoratedBox(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [Color(0xF00B0B0F), Color(0x990B0B0F)]))),
-        Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: _s(context, 40), vertical: _s(context, 24)),
-            child: Row(children: [
-              Expanded(
-                  child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text('ÖNE ÇIKAN',
-                        style: TextStyle(
-                            color: _red,
-                            fontSize: _s(context, 14),
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2)),
-                    const SizedBox(height: 8),
-                    Text(item.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: _s(context, 40),
-                            fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 10),
-                    if (item.score > 0)
-                      Text('★ ${item.score.toStringAsFixed(1)}',
-                          style: TextStyle(
-                              color: const Color(0xFFFFC107),
-                              fontSize: _s(context, 18),
-                              fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 18),
-                    TvTile(
-                        autofocus: true,
-                        onTap: () => openItem(context, x, item),
-                        builder: (c, f) => Container(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: _s(c, 24), vertical: _s(c, 12)),
-                            decoration: BoxDecoration(
-                                color: f ? Colors.white : _red,
-                                borderRadius: BorderRadius.circular(30)),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Icons.play_arrow_rounded,
-                                  color: f ? Colors.black : Colors.white),
-                              const SizedBox(width: 6),
-                              Text('İncele ve izle',
-                                  style: TextStyle(
-                                      color: f ? Colors.black : Colors.white,
-                                      fontSize: _s(c, 17),
-                                      fontWeight: FontWeight.w700)),
-                            ]))),
-                  ])),
-              if (item.icon.isNotEmpty)
-                SizedBox(
-                    width: _s(context, 190),
-                    child: AspectRatio(
-                        aspectRatio: 2 / 3,
-                        child: ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Image.network(item.icon,
-                                fit: BoxFit.cover,
-                                cacheWidth: 400,
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox())))),
-            ])),
-      ]));
+  State<TvHero> createState() => _TvHeroState();
 }
 
-// ---------------------------------------------------------------- ana ekran
+class _TvHeroState extends State<TvHero> {
+  late int _idx;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    final len = widget.items.length;
+    _idx = len > 0 ? DateTime.now().millisecond % len : 0;
+    if (len > 1) {
+      _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+        if (!mounted) return;
+        setState(() => _idx = (_idx + 1) % widget.items.length);
+      });
+    }
+  }
+
+  void _step(int d) {
+    if (widget.items.isEmpty) return;
+    setState(() {
+      _idx = (_idx + d) % widget.items.length;
+      if (_idx < 0) _idx += widget.items.length;
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.items.isEmpty) return const SizedBox.shrink();
+    final item = widget.items[_idx % widget.items.length];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(_s(context, 36), _s(context, 12), _s(context, 36), _s(context, 12)),
+      child: Container(
+        height: _s(context, 340),
+        padding: EdgeInsets.all(_s(context, 22)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF261218), Color(0xFF131722), Color(0xFF0C0E14)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      const Text('ÖNE ÇIKAN',
+                          style: TextStyle(color: Color(0xFFFF6B6B), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+                      const SizedBox(width: 10),
+                      Text('${(_idx % widget.items.length) + 1}/${widget.items.length}',
+                          style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  SizedBox(height: _s(context, 8)),
+                  Text(
+                    item.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white, fontSize: _s(context, 28), fontWeight: FontWeight.w800, height: 1.15),
+                  ),
+                  if (item.rating.isNotEmpty) ...[
+                    SizedBox(height: _s(context, 8)),
+                    Text('★ ${item.rating}',
+                        style: TextStyle(color: const Color(0xFFFFD166), fontSize: _s(context, 16), fontWeight: FontWeight.w700)),
+                  ],
+                  SizedBox(height: _s(context, 16)),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      TvTile(
+                        scale: 1.05,
+                        onTap: () => openDetail(context, widget.x, item),
+                        builder: (c, f) => Container(
+                          padding: EdgeInsets.symmetric(horizontal: _s(c, 22), vertical: _s(c, 11)),
+                          decoration: BoxDecoration(
+                            color: f ? Colors.white : const Color(0xFFE53935),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: f ? Colors.white : Colors.transparent, width: 3.5),
+                          ),
+                          child: Text('▶ İncele / İzle',
+                              style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 15), fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                      if (widget.items.length > 1) ...[
+                        TvTile(
+                          scale: 1.05,
+                          onTap: () => _step(-1),
+                          builder: (c, f) => Container(
+                            padding: EdgeInsets.symmetric(horizontal: _s(c, 14), vertical: _s(c, 11)),
+                            decoration: BoxDecoration(
+                              color: f ? Colors.white : Colors.white12,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: f ? Colors.white : Colors.white30, width: f ? 3.5 : 1),
+                            ),
+                            child: Text('◀ Önceki',
+                                style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                        TvTile(
+                          scale: 1.05,
+                          onTap: () => _step(1),
+                          builder: (c, f) => Container(
+                            padding: EdgeInsets.symmetric(horizontal: _s(c, 14), vertical: _s(c, 11)),
+                            decoration: BoxDecoration(
+                              color: f ? Colors.white : Colors.white12,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: f ? Colors.white : Colors.white30, width: f ? 3.5 : 1),
+                            ),
+                            child: Text('Sonraki ▶',
+                                style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: _s(context, 22)),
+            Expanded(
+              flex: 5,
+              child: GestureDetector(
+                onTap: () => openDetail(context, widget.x, item),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: item.cover.isEmpty
+                      ? Container(color: const Color(0xFF1F2433), child: const Center(child: Icon(Icons.movie, color: Colors.white38, size: 54)))
+                      : Image.network(
+                          item.cover,
+                          fit: BoxFit.cover,
+                          height: double.infinity,
+                          width: double.infinity,
+                          gaplessPlayback: true,
+                          cacheWidth: 1080,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: const Color(0xFF1F2433),
+                            child: const Center(child: Icon(Icons.broken_image, color: Colors.white38, size: 48)),
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class TvHomePage extends StatefulWidget {
   final TvData d;
