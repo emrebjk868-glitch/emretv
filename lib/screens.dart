@@ -495,9 +495,7 @@ class _ItemState extends State<ItemList> {
               width: 48,
               child: i.icon.isEmpty
                   ? const Icon(Icons.tv)
-                  : Image.network(i.icon,
-                      cacheWidth: 144,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.tv))),
+                                : _FastChannelLogo(url: i.icon, name: i.name),
           title: Text(i.name),
           trailing: IconButton(
               icon: Icon(
@@ -648,5 +646,70 @@ class FancyNav extends StatelessWidget {
                     fontWeight: t > 0.5 ? FontWeight.w700 : FontWeight.w400,
                     color: Color.lerp(off, on, t))),
           ])));
+  }
+}
+
+class _FastChannelLogo extends StatefulWidget {
+  final String url;
+  final String name;
+
+  const _FastChannelLogo({required this.url, required this.name});
+
+  @override
+  State<_FastChannelLogo> createState() => _FastChannelLogoState();
+}
+
+class _FastChannelLogoState extends State<_FastChannelLogo> {
+  int _retry = 0;
+  bool _failed = false;
+
+  @override
+  void didUpdateWidget(covariant _FastChannelLogo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _retry = 0;
+      _failed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) {
+      return const SizedBox(
+        width: 48,
+        height: 48,
+        child: Icon(Icons.tv, color: Colors.white54),
+      );
+    }
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Image.network(
+        widget.url,
+        key: ValueKey('${widget.url}#$_retry'),
+        width: 48,
+        height: 48,
+        fit: BoxFit.contain,
+        cacheWidth: 144,
+        cacheHeight: 144,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) {
+          if (_retry < 1) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                setState(() => _retry += 1);
+              }
+            });
+            return const Icon(Icons.tv, color: Colors.white38);
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() => _failed = true);
+            }
+          });
+          return const Icon(Icons.tv, color: Colors.white54);
+        },
+      ),
+    );
   }
 }
