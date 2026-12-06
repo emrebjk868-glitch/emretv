@@ -27,3 +27,4 @@ flutter:
 
 dependency_overrides:
   package_info_plus: 8.1.2
+  screen_brightness_android: 2.1.2
