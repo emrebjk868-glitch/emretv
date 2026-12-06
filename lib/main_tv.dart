@@ -1,3 +1,21 @@
+
+String _tvStreamUrl(Xtream x, Item item) {
+  final u = Uri.encodeComponent(x.user);
+  final p = Uri.encodeComponent(x.pass);
+  final srv = x.server;
+  if (item.kind == Kind.live) {
+    return '$srv/live/$u/$p/${item.id}.${item.ext.isEmpty ? "ts" : item.ext}';
+  }
+  return '$srv/movie/$u/$p/${item.id}.${item.ext.isEmpty ? "mp4" : item.ext}';
+}
+
+void _openTvItem(BuildContext context, Xtream x, Item item) {
+  final url = _tvStreamUrl(x, item);
+  Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => PlayerScreen(url, item)),
+  );
+}
+
 import 'player.dart';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
@@ -181,7 +199,7 @@ class _TvTileState extends State<TvTile> {
   @override
   Widget build(BuildContext context) => Focus(
         autofocus: widget.autofocus,
-        onFocusChange: (v) {
+        // onFocusChange: (v) {
           if (!mounted) return;
           setState(() => f = v);
           if (v) widget.onFocus?.call();
