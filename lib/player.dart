@@ -225,6 +225,7 @@ class _PlayerState extends State<PlayerScreen> {
   @override
   void dispose() {
     _hudHideTimer?.cancel();
+    _seekHoldTimer?.cancel();
     persist();
     closed = true;
     sub?.cancel();

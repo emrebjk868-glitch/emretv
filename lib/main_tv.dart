@@ -334,6 +334,15 @@ class _TvHeroState extends State<TvHero> {
     });
   }
 
+  void _openItem(Item item) {
+    final url = item.kind == Kind.live
+        ? widget.x.liveUrl(item.id, item.ext)
+        : widget.x.vodUrl(item.id, item.ext);
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PlayerScreen(url, item)),
+    );
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -382,9 +391,9 @@ class _TvHeroState extends State<TvHero> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.white, fontSize: _s(context, 28), fontWeight: FontWeight.w800, height: 1.15),
                   ),
-                  if (item.rating.isNotEmpty) ...[
+                  if (item.rating > 0) ...[
                     SizedBox(height: _s(context, 8)),
-                    Text('★ ${item.rating}',
+                    Text('★ ${item.rating.toStringAsFixed(1)}',
                         style: TextStyle(color: const Color(0xFFFFD166), fontSize: _s(context, 16), fontWeight: FontWeight.w700)),
                   ],
                   SizedBox(height: _s(context, 16)),
@@ -394,7 +403,7 @@ class _TvHeroState extends State<TvHero> {
                     children: [
                       TvTile(
                         scale: 1.05,
-                        onTap: () => openDetail(context, widget.x, item),
+                        onTap: () => _openItem(item),
                         builder: (c, f) => Container(
                           padding: EdgeInsets.symmetric(horizontal: _s(c, 22), vertical: _s(c, 11)),
                           decoration: BoxDecoration(
@@ -445,13 +454,13 @@ class _TvHeroState extends State<TvHero> {
             Expanded(
               flex: 5,
               child: GestureDetector(
-                onTap: () => openDetail(context, widget.x, item),
+                onTap: () => _openItem(item),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: item.cover.isEmpty
+                  child: item.icon.isEmpty
                       ? Container(color: const Color(0xFF1F2433), child: const Center(child: Icon(Icons.movie, color: Colors.white38, size: 54)))
                       : Image.network(
-                          item.cover,
+                          item.icon,
                           fit: BoxFit.cover,
                           height: double.infinity,
                           width: double.infinity,
