@@ -72,15 +72,34 @@ class _PlayerState extends State<PlayerScreen> {
     try {
       final dynamic p = player.platform;
       if (p != null) {
-        for (final kv in const [
-          ['hwdec', 'auto-safe'],
-          ['scale', 'ewa_lanczossharp'],
-          ['cscale', 'ewa_lanczossharp'],
-          ['dscale', 'catmull_rom'],
-          ['video-sync', 'display-resample'],
-          ['interpolation', 'yes'],
-          ['tscale', 'oversample'],
-        ]) {
+        final props = live
+            ? const [
+                ['hwdec', 'mediacodec'],
+                ['profile', 'fast'],
+                ['scale', 'bilinear'],
+                ['cscale', 'bilinear'],
+                ['dscale', 'bilinear'],
+                ['deband', 'no'],
+                ['interpolation', 'no'],
+                ['video-sync', 'audio'],
+                ['cache', 'yes'],
+                ['demuxer-max-bytes', '64MiB'],
+                ['demuxer-readahead-secs', '8'],
+              ]
+            : const [
+                ['hwdec', 'auto-safe'],
+                ['profile', 'gpu-hq'],
+                ['scale', 'spline36'],
+                ['cscale', 'spline36'],
+                ['dscale', 'catmull_rom'],
+                ['deband', 'yes'],
+                ['video-sync', 'display-resample'],
+                ['interpolation', 'no'],
+                ['cache', 'yes'],
+                ['demuxer-max-bytes', '96MiB'],
+                ['demuxer-readahead-secs', '12'],
+              ];
+        for (final kv in props) {
           try {
             await p.setProperty(kv[0], kv[1]);
           } catch (_) {}
