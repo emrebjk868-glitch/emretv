@@ -62,53 +62,67 @@ def newest_before(name):
     return best
 
 
-def write_overrides(ov):
-    t = re.split(r'(?m)^dependency_overrides:.*$', PUBSPEC.read_text())[0].rstrip() + '\n'
-    if ov:
-        t += '\ndependency_overrides:\n' + ''.join(
-            f'  {k}: {v}\n' for k, v in sorted(ov.items()))
-    PUBSPEC.write_text(t)
+def apply_bounds(orig, bounds, floors):
+    """Doğrudan bağımlılıklara aralık, geçişlilere üst sınır ekler."""
+    lines = orig.splitlines()
+    out, inblock, idx = [], False, None
+    for line in lines:
+        if re.match(r'^dependencies:\s*$', line):
+            inblock = True
+            out.append(line)
+            idx = len(out)
+            continue
+        if inblock and re.match(r'^\S', line):
+            inblock = False
+        m = re.match(r'^  ([A-Za-z0-9_]+):\s*\^([0-9][0-9A-Za-z.+-]*)\s*$', line) if inblock else None
+        if m and m.group(1) in bounds:
+            line = f'  {m.group(1)}: ">={m.group(2)} <={bounds[m.group(1)]}"'
+        out.append(line)
+    extra = [f'  {n}: "<={b}"' for n, b in sorted(bounds.items()) if n not in floors]
+    out[idx:idx] = extra
+    return '\n'.join(out) + '\n'
 
 
 def pub_get():
     r = subprocess.run(['flutter', 'pub', 'get'], capture_output=True, text=True)
-    print((r.stdout + r.stderr)[-1200:])
+    print((r.stdout + r.stderr)[-1500:])
     return r.returncode == 0
 
 
 def main():
-    floors = direct_floors(PUBSPEC.read_text())
-    ov, seen = {}, set()
-    for rnd in range(5):
+    orig = PUBSPEC.read_text()
+    floors = direct_floors(orig)
+    bounds, best_cache = {}, {}
+    for rnd in range(6):
         pk = parse_lock(LOCK.read_text())
         todo = [n for n, i in pk.items()
-                if i.get('source') == 'hosted' and n not in ov and n not in seen]
-        seen.update(todo)
+                if i.get('source') == 'hosted' and n not in best_cache]
         with ThreadPoolExecutor(16) as ex:
-            res = dict(zip(todo, ex.map(newest_before, todo)))
+            best_cache.update(zip(todo, ex.map(newest_before, todo)))
         new = {}
-        for n, best in res.items():
-            cur = pk[n]['version']
-            if not best or vkey(best) >= vkey(cur):
+        for n, i in pk.items():
+            if i.get('source') != 'hosted' or n in bounds:
+                continue
+            best = best_cache.get(n)
+            if not best or vkey(i['version']) <= vkey(best):
                 continue
             if n in floors:
                 caret, fl = floors[n]
                 if not caret or vkey(best) < vkey(fl):
                     continue
             new[n] = best
-        print(f'tur {rnd}: {len(new)} paket geri alındı:', new)
+        print(f'tur {rnd}: {len(new)} paket sınırlandı:', new)
         if not new:
             break
-        ov.update(new)
-        write_overrides(ov)
+        good = dict(bounds)
+        bounds.update(new)
+        PUBSPEC.write_text(apply_bounds(orig, bounds, floors))
         if not pub_get():
-            print('pub get başarısız, bu tur geri alınıyor')
-            for n in new:
-                ov.pop(n, None)
-            write_overrides(ov)
+            print('pub get başarısız, önceki duruma dönülüyor')
+            PUBSPEC.write_text(apply_bounds(orig, good, floors))
             pub_get()
             break
-    print('SON OVERRIDE LİSTESİ:', ov)
+    print('SON SINIRLAR:', bounds)
 
 
 main()
