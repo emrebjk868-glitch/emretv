@@ -65,3 +65,11 @@ if k.exists():
     d=pathlib.Path.home()/'.android';d.mkdir(exist_ok=True);shutil.copy(k,d/'debug.keystore')
 pp=pathlib.Path('pubspec.yaml');t=pp.read_text()
 pp.write_text(re.sub(r'(?m)^version:.*$','version: 6.1.0+61',t))
+import os
+if os.environ.get('TV')=='1':
+    m=a/'src/main/AndroidManifest.xml';s=m.read_text()
+    f='<uses-feature android:name="android.hardware.touchscreen" android:required="false"/><uses-feature android:name="android.software.leanback" android:required="false"/>'
+    s=s.replace('<application',f+'<application android:banner="@mipmap/ic_launcher"',1)
+    c='android.intent.category.LAUNCHER"/>'
+    s=s.replace(c,c+'<category android:name="android.intent.category.LEANBACK_LAUNCHER"/>',1)
+    m.write_text(s)
