@@ -8,6 +8,7 @@ perms = ''.join(f'    <uses-permission android:name="android.permission.{p}"/>\n
 s = s.replace('<application', perms + '    <application', 1)
 s = re.sub(r'android:label="[^"]*"', 'android:label="EmreTV"', s, 1)
 s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+s = s.replace('<activity', '<activity android:windowLayoutInDisplayCutoutMode="shortEdges"', 1)
 m.write_text(s)
 # Gradle
 g = a / 'build.gradle'

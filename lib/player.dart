@@ -27,7 +27,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   static const fits = [BoxFit.contain, BoxFit.cover, BoxFit.fill];
   static const fitNames = ['Sığdır', 'Kapla', 'Uzat'];
-  int fit = (Store.prefs.getInt('fit') ?? 0).clamp(0, 2).toInt();
+  int fit = (Store.prefs.getInt('fit') ?? 1).clamp(0, 2).toInt();
 
   bool get live => widget.item.kind == Kind.live;
 
