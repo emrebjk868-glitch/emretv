@@ -55,6 +55,15 @@ class Store {
         'fav', l.map((f) => jsonEncode(f.toJson())).toList());
   }
 
+  static Future<void> moveFav(int a, int b) async {
+    final l = favorites();
+    if (a < 0 || a >= l.length) return;
+    final it = l.removeAt(a);
+    l.insert(b.clamp(0, l.length).toInt(), it);
+    await prefs.setStringList(
+        'fav', l.map((f) => jsonEncode(f.toJson())).toList());
+  }
+
   static int position(Item i) => prefs.getInt('pos_${i.key}') ?? 0;
   static void setPosition(Item i, int sec) {
     prefs.setInt('pos_${i.key}', sec);

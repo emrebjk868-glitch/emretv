@@ -147,7 +147,7 @@ class _HomeState extends State<HomeScreen> {
         return CategoryList(widget.x, Kind.values[t - 1], key: ValueKey(t));
       case 4:
         return ItemList(widget.x, Store.favorites(),
-            key: ValueKey('fav$favRev'), onChanged: () => setState(() {}));
+            key: ValueKey('fav$favRev'), reorderable: true, onChanged: () => setState(() {}));
       default:
         return DiscoverScreen(widget.x);
     }
@@ -475,7 +475,9 @@ class ItemList extends StatefulWidget {
   final Xtream x;
   final List<Item> items;
   final VoidCallback? onChanged;
-  ItemList(this.x, this.items, {this.onChanged, super.key});
+  final bool reorderable;
+  ItemList(this.x, this.items,
+      {this.onChanged, this.reorderable = false, super.key});
 
   @override
   State<ItemList> createState() => _ItemState();
@@ -490,10 +492,25 @@ class _ItemState extends State<ItemList> {
   }
 
   @override
-  Widget build(BuildContext context) => Searchable<Item>(
-        widget.items,
-        (i) => i.name,
-        (i) => ListTile(
+  Widget build(BuildContext context) {
+    if (widget.reorderable) {
+      final l = widget.items;
+      return ReorderableListView.builder(
+          itemCount: l.length,
+          onReorder: (a, b) async {
+            if (b > a) b--;
+            await Store.moveFav(a, b);
+            if (!mounted) return;
+            setState(() {});
+            widget.onChanged?.call();
+          },
+          itemBuilder: (_, i) =>
+              KeyedSubtree(key: ValueKey(l[i].key), child: _tile(l[i])));
+    }
+    return Searchable<Item>(widget.items, (i) => i.name, _tile);
+  }
+
+  Widget _tile(Item i) => ListTile(
           leading: SizedBox(
             width: 48,
             child: i.icon.isEmpty
@@ -511,8 +528,7 @@ class _ItemState extends State<ItemList> {
             },
           ),
           onTap: () => open(i),
-        ),
-      );
+        );
 }
 
 class KeepAlivePage extends StatefulWidget {

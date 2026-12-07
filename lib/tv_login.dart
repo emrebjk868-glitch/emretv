@@ -15,6 +15,20 @@ class _TvLoginState extends State<TvLogin> {
 
   late final List<FocusNode> nodes = [_node(0), _node(1), _node(2)];
 
+  @override
+  void initState() {
+    super.initState();
+    _prefill();
+  }
+
+  Future<void> _prefill() async {
+    final acc = await Store.account();
+    if (!mounted || acc == null) return;
+    if (s.text.isEmpty) s.text = acc.server;
+    if (u.text.isEmpty) u.text = acc.user;
+    if (p.text.isEmpty) p.text = acc.pass;
+  }
+
   // Yukari/asagi ok tuslari alanlar arasinda odak tasir
   FocusNode _node(int i) => FocusNode(onKeyEvent: (n, e) {
         if (e is! KeyDownEvent) return KeyEventResult.ignored;

@@ -7,16 +7,90 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'api.dart';
 import 'store.dart';
+import 'extras.dart';
 
 class PlayerScreen extends StatefulWidget {
   final String url;
   final Item item;
-  const PlayerScreen(this.url, this.item, {super.key});
+  final List<Item> queue;
+  final String Function(Item)? urlOf;
+  const PlayerScreen(this.url, this.item,
+      {this.queue = const [], this.urlOf, super.key});
   @override
   State<PlayerScreen> createState() => _PlayerState();
 }
 
 class _PlayerState extends State<PlayerScreen> {
+  static bool _handoff = false;
+  double speed = 1.0;
+  int? nextIn;
+  Timer? nextTimer;
+  StreamSubscription? doneSub;
+
+  Item? get nextItem {
+    final q = widget.queue;
+    final i = q.indexWhere((e) => e.key == widget.item.key);
+    return (i >= 0 && i + 1 < q.length && widget.urlOf != null)
+        ? q[i + 1]
+        : null;
+  }
+
+  void skipIntro() {
+    final d = player.state.duration;
+    var t = player.state.position + const Duration(seconds: 85);
+    if (d > Duration.zero && t > d) t = d;
+    player.seek(t);
+  }
+
+  void speedMenu() => showModalBottomSheet(
+      context: context,
+      builder: (c) => ListView(shrinkWrap: true, children: [
+            const ListTile(title: Text('Oynatma hızı')),
+            for (final v in [0.75, 1.0, 1.25, 1.5, 2.0])
+              ListTile(
+                  title: Text('${v}x'),
+                  trailing: v == speed ? const Icon(Icons.check) : null,
+                  onTap: () {
+                    Navigator.pop(c);
+                    player.setRate(v);
+                    setState(() => speed = v);
+                  }),
+          ]));
+
+  void onDone() {
+    if (live || closed || nextTimer != null) return;
+    if (nextItem == null) return;
+    setState(() => nextIn = 8);
+    nextTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      final n = (nextIn ?? 1) - 1;
+      if (n <= 0) {
+        goNext();
+      } else {
+        setState(() => nextIn = n);
+      }
+    });
+  }
+
+  void cancelNext() {
+    nextTimer?.cancel();
+    nextTimer = null;
+    setState(() => nextIn = null);
+  }
+
+  void goNext() {
+    final n = nextItem;
+    nextTimer?.cancel();
+    nextTimer = null;
+    if (n == null || !mounted) return;
+    Store.setPosition(widget.item, 0);
+    _handoff = true;
+    Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PlayerScreen(widget.urlOf!(n), n,
+                queue: widget.queue, urlOf: widget.urlOf)));
+  }
 
   void _resetHudTimer() {
     _hudHideTimer?.cancel();
@@ -220,6 +294,7 @@ class _PlayerState extends State<PlayerScreen> {
     final p = player.state.position.inSeconds;
     final total = player.state.duration.inSeconds;
     if (!ready || live || p <= 0) return;
+    Extras.setDuration(widget.item, total);
     Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p);
   }
 
@@ -281,6 +356,9 @@ class _PlayerState extends State<PlayerScreen> {
     }
     if (closed) return;
     ready = true;
+    if (!live) doneSub = player.stream.completed.listen((c) {
+      if (c) onDone();
+    });
     if (!live) {
       var last = 0;
       sub = player.stream.position.listen((p) {
@@ -303,8 +381,14 @@ class _PlayerState extends State<PlayerScreen> {
     HardwareKeyboard.instance.removeHandler(_tvKey);
     sleepTimer?.cancel();
     player.dispose();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setPreferredOrientations([]);
+    nextTimer?.cancel();
+    doneSub?.cancel();
+    final h = _handoff;
+    _handoff = false;
+    if (!h) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations([]);
+    }
     super.dispose();
   }
 
@@ -363,6 +447,8 @@ class _PlayerState extends State<PlayerScreen> {
         MaterialCustomButton(
             icon: const Icon(Icons.bedtime), onPressed: sleepMenu),
         MaterialCustomButton(
+            icon: const Icon(Icons.speed), onPressed: speedMenu),
+        MaterialCustomButton(
             icon: const Icon(Icons.aspect_ratio), onPressed: nextFit),
         MaterialCustomButton(
             icon: const Icon(Icons.subtitles), onPressed: tracks),
@@ -420,7 +506,28 @@ class _PlayerState extends State<PlayerScreen> {
               onToggleFit: nextFit,
               onTracks: tracks,
               onSleep: sleepMenu,
+              onSpeed: speedMenu,
+              onSkip: skipIntro,
+              speed: speed,
             ),
+            if (nextIn != null)
+              Positioned(
+                  right: 16,
+                  bottom: 110,
+                  child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white24)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Sonraki bölüm $nextIn sn'),
+                        const SizedBox(width: 10),
+                        FilledButton(
+                            onPressed: goNext, child: const Text('Şimdi')),
+                        TextButton(
+                            onPressed: cancelNext, child: const Text('İptal')),
+                      ]))),
           ],
         ),
       ),
@@ -433,8 +540,12 @@ class _TvHudOverlay extends StatelessWidget {
   final bool live;
   final VoidCallback onToggleFit;
   final VoidCallback onTracks;
-  final VoidCallback onSleep;
+  final VoidCallback onSleep, onSpeed, onSkip;
+  final double speed;
   const _TvHudOverlay({
+    required this.onSpeed,
+    required this.onSkip,
+    required this.speed,
     required this.player,
     required this.live,
     required this.onToggleFit,
@@ -539,6 +650,13 @@ class _TvHudOverlay extends StatelessWidget {
                                     fontWeight: FontWeight.w600),
                               ),
                             const Spacer(),
+                            if (!live)
+                              TextButton(
+                                  onPressed: onSkip,
+                                  child: const Text('+85 sn')),
+                            TextButton(
+                                onPressed: onSpeed,
+                                child: Text('${speed}x')),
                             IconButton(
                               tooltip: 'Uyku zamanlayıcısı',
                               color: Colors.white70,

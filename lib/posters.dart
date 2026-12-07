@@ -5,6 +5,7 @@ import 'api.dart';
 import 'tmdb.dart';
 import 'player.dart';
 import 'store.dart';
+import 'extras.dart';
 
 Future<void> openItem(BuildContext c, Xtream x, Item i) {
   final w = i.kind == Kind.live
@@ -54,6 +55,8 @@ class Poster extends StatelessWidget {
                                       style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700)))),
+                        Positioned.fill(
+                            child: IgnorePointer(child: Extras.overlay(item))),
                       ])))),
           const SizedBox(height: 4),
           Text(item.title,
@@ -79,10 +82,18 @@ class PosterGrid extends StatefulWidget {
 
 class _GridState extends State<PosterGrid> {
   String q = '';
+  int sort = 0;
+  bool good = false;
+  static const names = ['Yeni', 'Puan', 'A-Z', 'Yıl'];
   @override
   Widget build(BuildContext context) {
-    final l =
+    var l =
         widget.items.where((e) => e.name.toLowerCase().contains(q)).toList();
+    if (good) l = l.where((e) => e.score >= 7).toList();
+    if (sort == 0) l.sort((a, b) => b.added.compareTo(a.added));
+    if (sort == 1) l.sort((a, b) => b.score.compareTo(a.score));
+    if (sort == 2) l.sort((a, b) => a.title.compareTo(b.title));
+    if (sort == 3) l.sort((a, b) => Extras.year(b).compareTo(Extras.year(a)));
     return Column(children: [
       Padding(
           padding: const EdgeInsets.all(8),
@@ -90,6 +101,24 @@ class _GridState extends State<PosterGrid> {
               decoration: const InputDecoration(
                   hintText: 'Ara', prefixIcon: Icon(Icons.search)),
               onChanged: (v) => setState(() => q = v.toLowerCase()))),
+      SizedBox(
+          height: 40,
+          child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                for (var i = 0; i < names.length; i++)
+                  Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                          label: Text(names[i]),
+                          selected: sort == i,
+                          onSelected: (_) => setState(() => sort = i))),
+                FilterChip(
+                    label: const Text('Puan 7+'),
+                    selected: good,
+                    onSelected: (v) => setState(() => good = v)),
+              ])),
       Expanded(
           child: GridView.builder(
               padding: const EdgeInsets.all(8),
@@ -345,8 +374,18 @@ class _DetailState extends State<DetailScreen> {
 
   Future<void> play(Item i, {bool restart = false}) async {
     if (restart) Store.setPosition(i, 0);
-    await Navigator.push(context,
-        MaterialPageRoute(builder: (_) => PlayerScreen(widget.x.url(i), i)));
+    List<Item> q = const [];
+    if (series) {
+      try {
+        q = (await seasons).values.expand((e) => e).toList();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                PlayerScreen(widget.x.url(i), i, queue: q, urlOf: widget.x.url)));
     if (mounted) setState(() {});
   }
 

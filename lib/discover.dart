@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'posters.dart';
 import 'store.dart';
+import 'extras.dart';
 import 'tmdb.dart';
 
 /// IPTV'deki film+dizi listesi (bir kez yüklenir) ve TMDB eşleştirme
@@ -155,6 +156,7 @@ class _SearchScreenState extends State<SearchScreen> {
   String err = '', q = '';
   List<TItem> res = [];
   Timer? deb;
+  final tc = TextEditingController();
 
   @override
   void initState() {
@@ -208,18 +210,22 @@ class _SearchScreenState extends State<SearchScreen> {
         appBar: AppBar(
             title: TextField(
                 autofocus: true,
+                controller: tc,
                 decoration: const InputDecoration(
                     hintText: 'Film veya dizi ara', border: InputBorder.none),
+                onSubmitted: Extras.addQuery,
                 onChanged: changed)),
         body: busy
             ? const Center(child: CircularProgressIndicator())
             : err.isNotEmpty
                 ? Center(child: Text(err))
                 : res.isEmpty
-                    ? Center(
-                        child: Text(q.length < 2
-                            ? 'En az 2 harf yaz'
-                            : 'Sonuç yok'))
+                    ? (q.length < 2
+                        ? Extras.recentBox((s) {
+                            tc.text = s;
+                            run(s);
+                          }, () => setState(() {}))
+                        : const Center(child: Text('Sonuç yok')))
                     : ListView.builder(
                         itemCount: res.length,
                         itemBuilder: (_, i) {
@@ -240,7 +246,10 @@ class _SearchScreenState extends State<SearchScreen> {
                                 if (t.rating > 0)
                                   '★ ${t.rating.toStringAsFixed(1)}'
                               ].join(' • ')),
-                              onTap: () => showTmdbDetail(context, widget.x, t));
+                              onTap: () {
+                                Extras.addQuery(q);
+                                showTmdbDetail(context, widget.x, t);
+                              });
                         }));
   }
 }
