@@ -99,7 +99,7 @@ class _PlayerState extends State<PlayerScreen> {
     if (!_showControls && mounted) {
       setState(() { _showControls = true; _showControls = true; });
     }
-    _hudHideTimer = Timer(const Duration(seconds: 4), () {
+    _hudHideTimer = Timer(const Duration(seconds: 8), () {
       if (!mounted) return;
       if (player.state.playing && _showControls) {
         setState(() { _showControls = false; _showControls = false; });
@@ -171,7 +171,7 @@ class _PlayerState extends State<PlayerScreen> {
     if (!_showControls) {
       setState(() { _showControls = true; _showControls = true; });
     }
-    _hudHideTimer = Timer(const Duration(seconds: 4), () {
+    _hudHideTimer = Timer(const Duration(seconds: 8), () {
       if (!mounted) return;
       if (player.state.playing) {
         setState(() { _showControls = false; _showControls = false; });

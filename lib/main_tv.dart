@@ -128,7 +128,7 @@ class _TvAppState extends State<TvApp> {
           colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFFD32F2F), brightness: Brightness.dark),
           scaffoldBackgroundColor: _bg,
-          focusColor: const Color(0x55FFFFFF),
+          focusColor: const Color(0x55E50914),
           filledButtonTheme: FilledButtonThemeData(style: tvFocusStyle),
           outlinedButtonTheme: OutlinedButtonThemeData(style: tvFocusStyle),
           textButtonTheme: TextButtonThemeData(style: tvFocusStyle),
