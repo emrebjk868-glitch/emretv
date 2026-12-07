@@ -195,6 +195,14 @@ class _NewState extends State<NewScreen> {
   late Future<List<Item>> top = allMovies.then(Xtream.topOf);
   late Future<List<Item>> series = widget.x.newest(Kind.series);
 
+  void refreshAll() {
+    refresh();
+    Refresh.tick.value++;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Canlı TV, film ve dizi listeleri yenileniyor'),
+        duration: Duration(seconds: 2)));
+  }
+
   void refresh() => setState(() {
         allMovies = widget.x.items(Kind.movie);
         movies = allMovies.then(Xtream.newestOf);
@@ -324,7 +332,13 @@ class _NewState extends State<NewScreen> {
   @override
   Widget build(BuildContext context) {
     final recent = Store.recent();
-    return ListView(children: [
+    return RefreshIndicator(
+        color: Colors.redAccent,
+        onRefresh: () async {
+          refreshAll();
+          await Future.delayed(const Duration(milliseconds: 800));
+        },
+        child: ListView(children: [
       FutureBuilder<List<Item>>(
           future: movies,
           builder: (_, s) {
@@ -332,13 +346,14 @@ class _NewState extends State<NewScreen> {
                 (s.data ?? <Item>[]).where((e) => e.icon.isNotEmpty).take(5).toList();
             return l.isEmpty ? const SizedBox() : heroes(l);
           }),
-      Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-          child: OutlinedButton.icon(
-              onPressed: refresh,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Güncelle'))),
-      section('En beğenilen 5 film', remote(top)),
+      section('En beğenilen 5 film', remote(top),
+          action: IconButton(
+              tooltip: 'Güncelle',
+              style: IconButton.styleFrom(
+                  backgroundColor: Colors.white10,
+                  foregroundColor: Colors.redAccent.shade200),
+              icon: const Icon(Icons.refresh, size: 20),
+              onPressed: refreshAll)),
       if (recent.isNotEmpty)
         section('İzlemeye devam et', strip(recent, removable: true),
             action: TextButton(
@@ -350,7 +365,7 @@ class _NewState extends State<NewScreen> {
       section('Yeni eklenen filmler', remote(movies)),
       section('Yeni eklenen / güncellenen diziler', remote(series)),
       const SizedBox(height: 16),
-    ]);
+    ]));
   }
 }
 

@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'store.dart';
 
+class Refresh {
+  static final tick = ValueNotifier<int>(0);
+}
+
 class Extras {
   static List<String> badges(Item i) {
     final n = i.name.toLowerCase();

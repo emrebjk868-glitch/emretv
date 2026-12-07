@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
 import 'discover.dart';
+import 'extras.dart';
 import 'notify.dart';
 import 'posters.dart';
 import 'store.dart';
@@ -121,6 +122,7 @@ class _HomeState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    Refresh.tick.removeListener(_rf);
     pc.dispose();
     super.dispose();
   }
@@ -141,10 +143,11 @@ class _HomeState extends State<HomeScreen> {
       case 0:
         return NewScreen(widget.x);
       case 1:
-        return LiveHome(widget.x);
+        return LiveHome(widget.x, key: ValueKey('live${Refresh.tick.value}'));
       case 2:
       case 3:
-        return CategoryList(widget.x, Kind.values[t - 1], key: ValueKey(t));
+        return CategoryList(widget.x, Kind.values[t - 1],
+            key: ValueKey('cat$t-${Refresh.tick.value}'));
       case 4:
         return ItemList(widget.x, Store.favorites(),
             key: ValueKey('fav$favRev'), reorderable: true, onChanged: () => setState(() {}));
@@ -156,8 +159,13 @@ class _HomeState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    Refresh.tick.addListener(_rf);
     Notifier.start().catchError((_) {});
     Notifier.check().catchError((_) => 0);
+  }
+
+  void _rf() {
+    if (mounted) setState(() {});
   }
 
   void say(String m) => ScaffoldMessenger.of(context)
@@ -227,7 +235,7 @@ class _HomeState extends State<HomeScreen> {
                 title: const Text('Test bildirimi gönder'),
                 onTap: () {
                   Navigator.pop(c);
-                  Notifier.test();
+                  Notifier.test().then(say);
                 }),
           ]));
 
