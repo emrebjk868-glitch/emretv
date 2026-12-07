@@ -243,7 +243,8 @@ class _TvTileState extends State<TvTile> {
         onFocusChange: (v) {
           if (!mounted) return;
           setState(() => f = v);
-                  },
+          if (v) widget.onFocus?.call();
+        },
         onKeyEvent: (n, e) {
           if (e is KeyDownEvent &&
               (e.logicalKey == LogicalKeyboardKey.select ||
@@ -257,7 +258,7 @@ class _TvTileState extends State<TvTile> {
             onTap: widget.onTap,
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
-                duration: const Duration(milliseconds: 1400),
+                duration: const Duration(milliseconds: 160),
                 child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? Colors.white : Colors.transparent, width: f ? 3 : 0)), child: widget.builder(context, f)))),
       );
 }
