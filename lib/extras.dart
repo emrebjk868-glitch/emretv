@@ -106,11 +106,13 @@ class _SplashState extends State<SplashGate> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted) setState(() => done = true);
-    });
-    Future.delayed(const Duration(milliseconds: 2000), () {
-      if (mounted) setState(() => gone = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 2300), () {
+        if (mounted) setState(() => done = true);
+      });
+      Future.delayed(const Duration(milliseconds: 2900), () {
+        if (mounted) setState(() => gone = true);
+      });
     });
   }
 
@@ -123,18 +125,42 @@ class _SplashState extends State<SplashGate> {
                   ignoring: done,
                   child: AnimatedOpacity(
                       opacity: done ? 0 : 1,
-                      duration: const Duration(milliseconds: 450),
-                      child: ColoredBox(
-                          color: Colors.black,
+                      duration: const Duration(milliseconds: 550),
+                      child: Container(
+                          decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                Color(0xFF6A0D14),
+                                Color(0xFF1A0507),
+                                Colors.black
+                              ])),
                           child: Center(
                               child: TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: 0.75, end: 1.0),
-                                  duration: const Duration(milliseconds: 1000),
+                                  tween: Tween(begin: 0.0, end: 1.0),
+                                  duration: const Duration(milliseconds: 1500),
                                   curve: Curves.easeOutBack,
                                   builder: (_, v, c) => Opacity(
                                       opacity: v.clamp(0.0, 1.0).toDouble(),
-                                      child: Transform.scale(scale: v, child: c)),
-                                  child: Image.asset('assets/logo.png',
-                                      width: 160)))))))
+                                      child: Transform.scale(
+                                          scale: 0.6 + 0.4 * v, child: c)),
+                                  child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Image.asset('assets/logo.png',
+                                            width: 170,
+                                            errorBuilder: (_, __, ___) =>
+                                                const SizedBox()),
+                                        const SizedBox(height: 18),
+                                        const Text('EmreTV',
+                                            style: TextStyle(
+                                                fontSize: 30,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 3,
+                                                color: Colors.white,
+                                                decoration:
+                                                    TextDecoration.none)),
+                                      ])))))))
       ]);
 }

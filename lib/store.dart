@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'notify.dart';
 
 class Store {
   static const _secure = FlutterSecureStorage(
@@ -53,6 +54,7 @@ class Store {
     if (!had) l.add(i);
     await prefs.setStringList(
         'fav', l.map((f) => jsonEncode(f.toJson())).toList());
+    if (!had) Notifier.baseline(i);
   }
 
   static Future<void> moveFav(int a, int b) async {

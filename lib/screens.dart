@@ -217,10 +217,17 @@ class _HomeState extends State<HomeScreen> {
                 leading: const Icon(Icons.notifications_active),
                 title: const Text('Yeni bölümleri şimdi kontrol et'),
                 subtitle: const Text(
-                    'Arka planda 3 saatte bir kontrol edilir. Xiaomi: Uygulama bilgisi > Pil tasarrufu > Kısıtlama yok.'),
+                    'Arka planda saatte bir kontrol edilir. Xiaomi: Uygulama bilgisi > Pil tasarrufu > Kısıtlama yok.'),
                 onTap: () {
                   Navigator.pop(c);
                   checkNow();
+                }),
+            ListTile(
+                leading: const Icon(Icons.notifications),
+                title: const Text('Test bildirimi gönder'),
+                onTap: () {
+                  Navigator.pop(c);
+                  Notifier.test();
                 }),
           ]));
 

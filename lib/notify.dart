@@ -33,8 +33,8 @@ class Notifier {
         ?.requestNotificationsPermission();
     await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
     await Workmanager().registerPeriodicTask('emretv-eps', 'emretv-eps',
-        frequency: const Duration(hours: 3),
-        existingWorkPolicy: ExistingWorkPolicy.keep,
+        frequency: const Duration(hours: 1),
+        existingWorkPolicy: ExistingWorkPolicy.replace,
         constraints: Constraints(networkType: NetworkType.connected));
   }
 
@@ -58,6 +58,30 @@ class Notifier {
       } catch (_) {}
     }
     return n;
+  }
+
+  static Future<void> baseline(Item s) async {
+    if (s.kind != Kind.series) return;
+    try {
+      final x = await Store.account();
+      if (x == null) return;
+      final eps = await x.episodes(s.id);
+      final c = eps.values.fold<int>(0, (a, l) => a + l.length);
+      if (Store.prefs.getInt('epc_${s.id}') == null) {
+        await Store.prefs.setInt('epc_${s.id}', c);
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> test() async {
+    await _setup();
+    await _p.show(
+        1,
+        'EmreTV',
+        'Test bildirimi: bildirimler çalışıyor',
+        const NotificationDetails(
+            android: AndroidNotificationDetails('episodes', 'Yeni bölümler',
+                importance: Importance.high, priority: Priority.high)));
   }
 
   static Future<void> _show(Item s, int add) async {

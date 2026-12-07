@@ -466,7 +466,10 @@ class _PlayerState extends State<PlayerScreen> {
       body: MaterialVideoControlsTheme(
         normal: bar,
         fullscreen: bar,
-        child: Stack(
+        child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => _armHudAutoHide(),
+            child: Stack(
           children: [
             Positioned.fill(
               child: Video(
@@ -500,16 +503,47 @@ class _PlayerState extends State<PlayerScreen> {
                 ),
               ),
             ),
-            _TvHudOverlay(
-              player: player,
-              live: live,
-              onToggleFit: nextFit,
-              onTracks: tracks,
-              onSleep: sleepMenu,
-              onSpeed: speedMenu,
-              onSkip: skipIntro,
-              speed: speed,
-            ),
+            Positioned.fill(
+                child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: AnimatedOpacity(
+                        opacity: _showControls ? 1 : 0,
+                        duration: const Duration(milliseconds: 250),
+                        child: Stack(children: [
+                          _TvHudOverlay(
+                            player: player,
+                            live: live,
+                            onToggleFit: nextFit,
+                            onTracks: tracks,
+                            onSleep: sleepMenu,
+                            onSpeed: speedMenu,
+                            onSkip: skipIntro,
+                            speed: speed,
+                          ),
+                        ])))),
+            if (!live)
+              Positioned(
+                  right: 20,
+                  bottom: _showControls ? 120 : 28,
+                  child: StreamBuilder<Duration>(
+                      stream: player.stream.position,
+                      initialData: player.state.position,
+                      builder: (_, s) {
+                        final p = (s.data ?? Duration.zero).inSeconds;
+                        if (p > 300 || nextIn != null) {
+                          return const SizedBox();
+                        }
+                        return FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: Colors.black),
+                            onPressed: () {
+                              skipIntro();
+                              _armHudAutoHide();
+                            },
+                            icon: const Icon(Icons.skip_next),
+                            label: const Text('İntroyu atla'));
+                      })),
             if (nextIn != null)
               Positioned(
                   right: 16,
@@ -530,7 +564,7 @@ class _PlayerState extends State<PlayerScreen> {
                       ]))),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -650,10 +684,6 @@ class _TvHudOverlay extends StatelessWidget {
                                     fontWeight: FontWeight.w600),
                               ),
                             const Spacer(),
-                            if (!live)
-                              TextButton(
-                                  onPressed: onSkip,
-                                  child: const Text('+85 sn')),
                             TextButton(
                                 onPressed: onSpeed,
                                 child: Text('${speed}x')),
