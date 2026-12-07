@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-// Acilis animasyonu: logo yaylanir, E M R E T V harfleri tek tek buyukten
-// kucuge iner, "PREMIUM IPTV" silik belirir, sonra katman soner.
-// Mobil ve TV ayni sinifi kullanir (olcek ekran boyutundan hesaplanir).
+// Sinematik acilis: siyah ekran, kirmizi EMRETV yazisi yavasca belirir,
+// isik cizgisi yazinin uzerinden gecer, kamera yaziya dalar ve uygulama acilir.
 class SplashGate extends StatefulWidget {
   static bool shown = false;
   final Widget child;
@@ -13,9 +12,8 @@ class SplashGate extends StatefulWidget {
 
 class _SplashGateState extends State<SplashGate>
     with SingleTickerProviderStateMixin {
-  static const int _total = 3200;
-  static const Color _bg = Color(0xFF0D0809);
-  static const Color _red = Color(0xFFE83A40);
+  static const int _total = 3400;
+  static const Color _red = Color(0xFFE50914);
   AnimationController? _c;
   bool _gone = false;
 
@@ -40,78 +38,57 @@ class _SplashGateState extends State<SplashGate>
     super.dispose();
   }
 
-  // ms zamaninda baslayan, dur ms suren ilerleme (0..1)
   double _p(double ms, int start, int dur, [Curve cv = Curves.linear]) {
     final t = ((ms - start) / dur).clamp(0.0, 1.0).toDouble();
     return cv.transform(t);
   }
 
-  Widget _letter(String ch, Color col, double size, double ms, int start) {
-    final v = _p(ms, start, 550);
-    final e = Curves.easeOutBack.transform(v);
-    final op = Curves.easeOut.transform((v / 0.5).clamp(0.0, 1.0).toDouble());
-    return Opacity(
-        opacity: op,
-        child: Transform.translate(
-            offset: Offset(0, -size * 0.6 * (1 - e)),
-            child: Transform.scale(
-                scale: 2.6 - 1.6 * e,
-                child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Text(ch,
-                        style: TextStyle(
-                            fontSize: size,
-                            fontWeight: FontWeight.w800,
-                            color: col,
-                            decoration: TextDecoration.none))))));
-  }
-
   Widget _overlay(BuildContext context) {
     final sz = MediaQuery.of(context).size;
-    final logo = (sz.shortestSide * 0.34).clamp(110.0, 260.0).toDouble();
-    final fs = (sz.width * 0.11).clamp(34.0, 80.0).toDouble();
+    final fs = (sz.width * 0.16).clamp(48.0, 200.0).toDouble();
     final ms = _c!.value * _total;
-    final lv = _p(ms, 0, 700, Curves.elasticOut);
-    final lop = _p(ms, 0, 300, Curves.easeOut);
-    final pre = _p(ms, 2100, 500, Curves.easeIn);
-    final fade = 1.0 - _p(ms, 2800, 400);
+    final appear = _p(ms, 300, 900, Curves.easeOut);
+    final drift = 0.86 + 0.14 * _p(ms, 300, 1800, Curves.easeOut);
+    final sweep = _p(ms, 1200, 900, Curves.easeInOut);
+    final zoomT = _p(ms, 2300, 900, Curves.easeInCubic);
+    final zoom = 1.0 + 9.0 * zoomT;
+    final textOp = appear * (1.0 - _p(ms, 2700, 500));
+    final bgOp = 1.0 - _p(ms, 2700, 650);
+    final glow = 0.25 + 0.5 * _p(ms, 900, 1200, Curves.easeOut);
     return IgnorePointer(
-        ignoring: fade < 0.5,
+        ignoring: bgOp < 0.5,
         child: Opacity(
-            opacity: fade,
+            opacity: bgOp,
             child: Container(
-                color: _bg,
+                color: Colors.black,
                 alignment: Alignment.center,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Opacity(
-                      opacity: lop,
-                      child: Transform.scale(
-                          scale: 0.6 + 0.4 * lv,
-                          child: Image.asset('assets/logo.png',
-                              width: logo,
-                              errorBuilder: (_, __, ___) =>
-                                  SizedBox(width: logo, height: logo)))),
-                  SizedBox(height: fs * 0.5),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    _letter('E', Colors.white, fs, ms, 800),
-                    _letter('M', Colors.white, fs, ms, 930),
-                    _letter('R', Colors.white, fs, ms, 1060),
-                    _letter('E', Colors.white, fs, ms, 1190),
-                    SizedBox(width: fs * 0.3),
-                    _letter('T', _red, fs, ms, 1450),
-                    _letter('V', _red, fs, ms, 1650),
-                  ]),
-                  SizedBox(height: fs * 0.3),
-                  Opacity(
-                      opacity: pre * 0.55,
-                      child: Text('PREMIUM IPTV',
-                          style: TextStyle(
-                              fontSize: fs * 0.3,
-                              letterSpacing: fs * 0.12,
-                              color: Colors.white,
-                              fontWeight: FontWeight.w500,
-                              decoration: TextDecoration.none))),
-                ]))));
+                child: Opacity(
+                    opacity: textOp,
+                    child: Transform.scale(
+                        scale: drift * zoom,
+                        child: ShaderMask(
+                            blendMode: BlendMode.srcATop,
+                            shaderCallback: (r) => LinearGradient(
+                                  begin: Alignment(-1.6 + 3.2 * sweep, 0),
+                                  end: Alignment(-0.9 + 3.2 * sweep, 0),
+                                  colors: const [
+                                    Color(0x00FFFFFF),
+                                    Color(0xCCFFFFFF),
+                                    Color(0x00FFFFFF)
+                                  ],
+                                ).createShader(r),
+                            child: Text('EMRETV',
+                                style: TextStyle(
+                                    fontSize: fs,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: fs * 0.08,
+                                    color: _red,
+                                    decoration: TextDecoration.none,
+                                    shadows: [
+                                      Shadow(
+                                          color: _red.withOpacity(glow),
+                                          blurRadius: fs * 0.5)
+                                    ]))))))));
   }
 
   @override

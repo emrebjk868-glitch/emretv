@@ -1,0 +1,91 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class TItem {
+  final int id;
+  final String title, poster, overview, date, orig;
+  final double rating;
+  final bool tv;
+  TItem(this.id, this.title, this.poster, this.overview, this.date,
+      this.rating, this.tv,
+      [this.orig = '']);
+  String get year => date.length >= 4 ? date.substring(0, 4) : '';
+  String get posterUrl =>
+      poster.isEmpty ? '' : 'https://image.tmdb.org/t/p/w342$poster';
+}
+
+class Tmdb {
+  final String key;
+  Tmdb(this.key);
+
+  Future<dynamic> _get(String path,
+      [Map<String, String> q = const {}, String lang = 'tr-TR']) async {
+    final bearer = key.startsWith('eyJ');
+    final uri = Uri.https('api.themoviedb.org', '/3/$path', {
+      'language': lang,
+      'region': 'TR',
+      ...q,
+      if (!bearer) 'api_key': key,
+    });
+    final r = await http
+        .get(uri, headers: bearer ? {'Authorization': 'Bearer $key'} : {})
+        .timeout(const Duration(seconds: 15));
+    if (r.statusCode == 401) throw Exception('API anahtarı geçersiz');
+    if (r.statusCode != 200) throw Exception('TMDB hatası ${r.statusCode}');
+    return jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  TItem _parse(Map e, bool tv) => TItem(
+      e['id'] as int,
+      ((tv ? e['name'] : e['title']) ?? '').toString(),
+      (e['poster_path'] ?? '').toString(),
+      (e['overview'] ?? '').toString(),
+      ((tv ? e['first_air_date'] : e['release_date']) ?? '').toString(),
+      ((e['vote_average'] ?? 0) as num).toDouble(),
+      tv,
+      ((tv ? e['original_name'] : e['original_title']) ?? '').toString());
+
+  Future<List<TItem>> _list(String path, bool tv) async {
+    final j = await _get(path);
+    return (j['results'] as List).map((e) => _parse(e, tv)).toList();
+  }
+
+  Future<List<TItem>> nowPlaying() => _list('movie/now_playing', false);
+  Future<List<TItem>> popularMovies() => _list('movie/popular', false);
+  Future<List<TItem>> popularTv() => _list('tv/popular', true);
+
+  Future<List<TItem>> search(String q) async {
+    final j = await _get('search/multi', {'query': q, 'include_adult': 'false'});
+    final out = <TItem>[];
+    for (final e in (j['results'] as List)) {
+      final t = e['media_type'];
+      if (t == 'movie' || t == 'tv') out.add(_parse(e, t == 'tv'));
+    }
+    return out;
+  }
+
+  /// YouTube fragman linki (yoksa null)
+  Future<String?> trailer(int id, bool tv) async {
+    for (final lang in ['tr-TR', 'en-US']) {
+      final j = await _get('${tv ? 'tv' : 'movie'}/$id/videos', {}, lang);
+      final l = (j['results'] as List)
+          .where((v) => v['site'] == 'YouTube')
+          .toList();
+      for (final type in ['Trailer', 'Teaser']) {
+        for (final v in l) {
+          if (v['type'] == type) {
+            return 'https://www.youtube.com/watch?v=${v['key']}';
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<String?> trailerByTitle(String title, bool tv) async {
+    final j = await _get(tv ? 'search/tv' : 'search/movie', {'query': title});
+    final l = j['results'] as List;
+    if (l.isEmpty) return null;
+    return trailer(l.first['id'] as int, tv);
+  }
+}

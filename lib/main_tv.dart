@@ -243,8 +243,7 @@ class _TvTileState extends State<TvTile> {
         onFocusChange: (v) {
           if (!mounted) return;
           setState(() => f = v);
-          if (v) widget.onFocus?.call();
-        },
+                  },
         onKeyEvent: (n, e) {
           if (e is KeyDownEvent &&
               (e.logicalKey == LogicalKeyboardKey.select ||
@@ -258,7 +257,7 @@ class _TvTileState extends State<TvTile> {
             onTap: widget.onTap,
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
-                duration: const Duration(milliseconds: 160),
+                duration: const Duration(milliseconds: 130),
                 child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? Colors.white : Colors.transparent, width: f ? 3 : 0)), child: widget.builder(context, f)))),
       );
 }
@@ -386,7 +385,7 @@ class TvRow extends StatelessWidget {
                         ]))),
               ],
             ])),
-        SizedBox(
+        TvRowCatcher(child: SizedBox(
             height: _s(context, 150) * 1.5 + _s(context, 82),
             child: ListView.builder(
                 scrollDirection: Axis.horizontal,
@@ -395,7 +394,7 @@ class TvRow extends StatelessWidget {
                 itemCount: items.length,
                 itemBuilder: (c, i) => Padding(
                     padding: const EdgeInsets.only(right: 18),
-                    child: TvPoster(items[i], x)))),
+                    child: TvPoster(items[i], x))))),
       ]);
 }
 
@@ -616,6 +615,7 @@ class _TvHomePageState extends State<TvHomePage> {
     final d = widget.d;
     return ListView(
       key: ValueKey(_rev),
+      cacheExtent: 3000,
       padding: const EdgeInsets.only(bottom: 40),
       children: [
         Padding(
@@ -888,7 +888,7 @@ class _TvSearchState extends State<TvSearch> {
                 textInputAction: TextInputAction.search,
                 onChanged: (v) {
                   t?.cancel();
-                  t = Timer(const Duration(milliseconds: 1400), () => _run(v));
+                  t = Timer(const Duration(milliseconds: 130), () => _run(v));
                 },
                 onSubmitted: _run,
                 decoration: InputDecoration(
@@ -1041,7 +1041,7 @@ class _TvHomeState extends State<TvHome> {
       case 6:
         return TvFav(d.x, key: const ValueKey(6));
       case 7:
-        return const TvSettings(key: ValueKey(7));
+        return TvSettings(d.x, key: const ValueKey(7));
       default:
         return TvHomePage(d, key: const ValueKey(0));
     }
