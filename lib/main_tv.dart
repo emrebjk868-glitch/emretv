@@ -223,7 +223,7 @@ class _TvTileState extends State<TvTile> {
         onKeyEvent: (n, e) {
           if (e is KeyDownEvent &&
               (e.logicalKey == LogicalKeyboardKey.select ||
-                  e.logicalKey == LogicalKeyboardKey.enter)) {
+                  e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter || e.logicalKey == LogicalKeyboardKey.gameButtonA || e.logicalKey == LogicalKeyboardKey.space)) {
             widget.onTap();
             return KeyEventResult.handled;
           }
@@ -234,7 +234,7 @@ class _TvTileState extends State<TvTile> {
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
                 duration: const Duration(milliseconds: 140),
-                child: widget.builder(context, f))),
+                child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? Colors.white : Colors.transparent, width: f ? 3 : 0)), child: widget.builder(context, f)))),
       );
 }
 

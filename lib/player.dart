@@ -21,12 +21,12 @@ class _PlayerState extends State<PlayerScreen> {
   void _resetHudTimer() {
     _hudHideTimer?.cancel();
     if (!_showControls && mounted) {
-      setState(() => _showControls = true);
+      setState(() { _showControls = true; _showControls = true; });
     }
     _hudHideTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted) return;
       if (player.state.playing && _showControls) {
-        setState(() => _showControls = false);
+        setState(() { _showControls = false; _showControls = false; });
       }
     });
   }
@@ -57,12 +57,12 @@ class _PlayerState extends State<PlayerScreen> {
   void _armHudAutoHide() {
     _hudHideTimer?.cancel();
     if (!_showControls) {
-      setState(() => _showControls = true);
+      setState(() { _showControls = true; _showControls = true; });
     }
     _hudHideTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted) return;
       if (player.state.playing) {
-        setState(() => _showControls = false);
+        setState(() { _showControls = false; _showControls = false; });
       }
     });
   }
