@@ -257,7 +257,7 @@ class _TvTileState extends State<TvTile> {
             onTap: widget.onTap,
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
-                duration: const Duration(milliseconds: 140),
+                duration: const Duration(milliseconds: 1400),
                 child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? Colors.white : Colors.transparent, width: f ? 3 : 0)), child: widget.builder(context, f)))),
       );
 }
@@ -887,7 +887,7 @@ class _TvSearchState extends State<TvSearch> {
                 textInputAction: TextInputAction.search,
                 onChanged: (v) {
                   t?.cancel();
-                  t = Timer(const Duration(milliseconds: 450), () => _run(v));
+                  t = Timer(const Duration(milliseconds: 1400), () => _run(v));
                 },
                 onSubmitted: _run,
                 decoration: InputDecoration(

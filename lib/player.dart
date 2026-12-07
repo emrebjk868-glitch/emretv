@@ -63,7 +63,7 @@ class _PlayerState extends State<PlayerScreen> {
     if (live || closed || nextTimer != null) return;
     if (nextItem == null) return;
     setState(() => nextIn = 8);
-    nextTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+    nextTimer = Timer.periodic(const Duration(seconds: 6), (t) {
       if (!mounted) return;
       final n = (nextIn ?? 1) - 1;
       if (n <= 0) {
@@ -110,7 +110,7 @@ class _PlayerState extends State<PlayerScreen> {
   void _beginSeekRepeat(int stepSec) {
     _resetHudTimer();
     _seekHoldTimer?.cancel();
-    _seekHoldTimer = Timer.periodic(const Duration(milliseconds: 180), (_) {
+    _seekHoldTimer = Timer.periodic(const Duration(milliseconds: 680), (_) {
       if (!mounted) return;
       final pos = player.state.position;
       final dur = player.state.duration;
@@ -182,7 +182,7 @@ class _PlayerState extends State<PlayerScreen> {
   void _startHoldSeek(int secondsStep) {
     _armHudAutoHide();
     _seekHoldTimer?.cancel();
-    _seekHoldTimer = Timer.periodic(const Duration(milliseconds: 220), (_) {
+    _seekHoldTimer = Timer.periodic(const Duration(milliseconds: 620), (_) {
       if (!mounted) return;
       final cur = player.state.position;
       final dur = player.state.duration;
@@ -242,7 +242,7 @@ class _PlayerState extends State<PlayerScreen> {
   void say(String m) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(m), duration: const Duration(seconds: 2)));
+        SnackBar(content: Text(m), duration: const Duration(seconds: 6)));
   }
 
   void watchQuality() {
@@ -421,7 +421,7 @@ class _PlayerState extends State<PlayerScreen> {
       }
       if (closed || player.state.duration.inSeconds <= saved) return;
       await player.seek(Duration(seconds: saved));
-      await Future.delayed(const Duration(seconds: 1));
+      await Future.delayed(const Duration(seconds: 6));
       if (closed) return;
       if (player.state.position.inSeconds < saved - 30) {
         await player.seek(Duration(seconds: saved));
@@ -593,7 +593,7 @@ class _PlayerState extends State<PlayerScreen> {
                     ignoring: !_showControls,
                     child: AnimatedOpacity(
                         opacity: _showControls ? 1 : 0,
-                        duration: const Duration(milliseconds: 250),
+                        duration: const Duration(milliseconds: 650),
                         child: Stack(children: [
                           _TvHudOverlay(
                             player: player,
