@@ -130,6 +130,42 @@ class _PlayerState extends State<PlayerScreen> {
   Timer? _seekHoldTimer;
   bool _showControls = true;
 
+  String? _tapMsg;
+  bool _tapRight = true;
+  int _tapAcc = 0, _lastTapMs = 0;
+  Offset _lastTapPos = Offset.zero;
+  Timer? _tapMsgT;
+
+  // Cift dokunus: sol/sag yarida 10 sn geri/ileri (yalnizca mobil)
+  void _tapWatch(PointerDownEvent e) {
+    if (live) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final near = (e.position - _lastTapPos).distance < 80;
+    if (now - _lastTapMs < 320 && near) {
+      final w = MediaQuery.of(context).size.width;
+      final right = e.position.dx > w / 2;
+      final dur = player.state.duration;
+      var t = player.state.position + Duration(seconds: right ? 10 : -10);
+      if (t < Duration.zero) t = Duration.zero;
+      if (dur > Duration.zero && t > dur) t = dur;
+      player.seek(t);
+      if (_tapMsg == null || _tapRight != right) _tapAcc = 0;
+      _tapAcc += 10;
+      _tapMsgT?.cancel();
+      setState(() {
+        _tapRight = right;
+        _tapMsg = '${right ? '+' : '-'}$_tapAcc sn';
+      });
+      _tapMsgT = Timer(const Duration(milliseconds: 800), () {
+        if (mounted) setState(() => _tapMsg = null);
+      });
+      _lastTapMs = 0;
+    } else {
+      _lastTapMs = now;
+      _lastTapPos = e.position;
+    }
+  }
+
   void _armHudAutoHide() {
     _hudHideTimer?.cancel();
     if (!_showControls) {
@@ -401,6 +437,7 @@ class _PlayerState extends State<PlayerScreen> {
     nextTimer?.cancel();
     introTimer?.cancel();
     doneSub?.cancel();
+    _tapMsgT?.cancel();
     final h = _handoff;
     _handoff = false;
     if (!h) {
@@ -449,7 +486,7 @@ class _PlayerState extends State<PlayerScreen> {
   Widget build(BuildContext context) {
     final bar = MaterialVideoControlsThemeData(
       displaySeekBar: !live,
-      seekOnDoubleTap: !live,
+      seekOnDoubleTap: !live && !UiX.mobile,
       volumeGesture: true,
       brightnessGesture: true,
       seekGesture: !live,
@@ -486,7 +523,10 @@ class _PlayerState extends State<PlayerScreen> {
         fullscreen: bar,
         child: Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _armHudAutoHide(),
+            onPointerDown: (e) {
+              _armHudAutoHide();
+              if (UiX.mobile) _tapWatch(e);
+            },
             child: Stack(
           children: [
             Positioned.fill(
@@ -539,6 +579,34 @@ class _PlayerState extends State<PlayerScreen> {
                             speed: speed,
                           ),
                         ])))),
+            if (_tapMsg != null)
+              Positioned.fill(
+                  child: IgnorePointer(
+                      child: Align(
+                          alignment: _tapRight
+                              ? const Alignment(0.7, 0)
+                              : const Alignment(-0.7, 0),
+                          child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 10),
+                              decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(30)),
+                              child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                        _tapRight
+                                            ? Icons.fast_forward
+                                            : Icons.fast_rewind,
+                                        color: Colors.white),
+                                    const SizedBox(width: 6),
+                                    Text(_tapMsg!,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16)),
+                                  ]))))),
             if (!live && introShow && nextIn == null)
               Positioned(
                   right: 20,

@@ -9,6 +9,7 @@ import 'extras.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  UiX.mobile = true;
   Store.prefs = await SharedPreferences.getInstance();
   final x = await Store.account();
   runApp(EmreApp(x));

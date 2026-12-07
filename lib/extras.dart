@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'store.dart';
+export 'ui_extra.dart';
+export 'ui_extra2.dart';
 
 class Refresh {
   static final tick = ValueNotifier<int>(0);
@@ -96,75 +98,4 @@ class Extras {
       ])
     ]);
   }
-}
-
-class SplashGate extends StatefulWidget {
-  final Widget child;
-  const SplashGate(this.child, {super.key});
-  @override
-  State<SplashGate> createState() => _SplashState();
-}
-
-class _SplashState extends State<SplashGate> {
-  bool done = false, gone = false;
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(milliseconds: 2300), () {
-        if (mounted) setState(() => done = true);
-      });
-      Future.delayed(const Duration(milliseconds: 2900), () {
-        if (mounted) setState(() => gone = true);
-      });
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Stack(children: [
-        widget.child,
-        if (!gone)
-          Positioned.fill(
-              child: IgnorePointer(
-                  ignoring: done,
-                  child: AnimatedOpacity(
-                      opacity: done ? 0 : 1,
-                      duration: const Duration(milliseconds: 550),
-                      child: Container(
-                          decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                Color(0xFF6A0D14),
-                                Color(0xFF1A0507),
-                                Colors.black
-                              ])),
-                          child: Center(
-                              child: TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: 0.0, end: 1.0),
-                                  duration: const Duration(milliseconds: 1500),
-                                  curve: Curves.easeOutBack,
-                                  builder: (_, v, c) => Opacity(
-                                      opacity: v.clamp(0.0, 1.0).toDouble(),
-                                      child: Transform.scale(
-                                          scale: 0.6 + 0.4 * v, child: c)),
-                                  child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Image.asset('assets/logo.png',
-                                            width: 170,
-                                            errorBuilder: (_, __, ___) =>
-                                                const SizedBox()),
-                                        const SizedBox(height: 18),
-                                        const Text('EmreTV',
-                                            style: TextStyle(
-                                                fontSize: 30,
-                                                fontWeight: FontWeight.w900,
-                                                letterSpacing: 3,
-                                                color: Colors.white,
-                                                decoration:
-                                                    TextDecoration.none)),
-                                      ])))))))
-      ]);
 }

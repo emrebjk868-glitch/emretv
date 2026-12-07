@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
@@ -11,7 +12,9 @@ Future<void> openItem(BuildContext c, Xtream x, Item i) {
   final w = i.kind == Kind.live
       ? PlayerScreen(x.url(i), i)
       : DetailScreen(x, i);
-  return Navigator.push(c, MaterialPageRoute(builder: (_) => w));
+  final Route<void> r =
+      UiX.mobile ? UiX.route(w) : MaterialPageRoute<void>(builder: (_) => w);
+  return Navigator.push<void>(c, r);
 }
 
 class Poster extends StatelessWidget {
@@ -22,67 +25,81 @@ class Poster extends StatelessWidget {
   Widget build(BuildContext context) {
     const empty = ColoredBox(
         color: Color(0xFF1A1C24), child: Center(child: Icon(Icons.movie)));
-    return InkWell(
-        onTap: onTap,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-              child: Container(
-                  decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: const [
-                        BoxShadow(
-                            color: Colors.black54,
-                            blurRadius: 8,
-                            offset: Offset(0, 3))
-                      ]),
-                  child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Stack(fit: StackFit.expand, children: [
-                    item.icon.isEmpty
-                        ? _PosterFallback(title: item.title, fallback: empty)
-                        : _RetryPosterImage(url: item.icon, title: item.title, fallback: empty),
-                        if (item.score > 0)
-                          Positioned(
-                              top: 6,
-                              left: 6,
-                              child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                      color: const Color(0xE6B71C1C),
-                                      borderRadius: BorderRadius.circular(8)),
-                                  child: Text(item.score.toStringAsFixed(1),
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700)))),
-                        Positioned.fill(
-                            child: IgnorePointer(child: Extras.overlay(item))),
-                      ])))),
-          const SizedBox(height: 4),
-          Text(item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-          Text(item.details,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: Colors.white54)),
-        ]));
+    return FadeSlide(
+        child: PressScale(
+            onTap: onTap,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                      child: Container(
+                          decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.white10),
+                              boxShadow: const [
+                                BoxShadow(
+                                    color: Color(0x66000000),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2))
+                              ]),
+                          child: ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: Stack(fit: StackFit.expand, children: [
+                                item.icon.isEmpty
+                                    ? _PosterFallback(
+                                        title: item.title, fallback: empty)
+                                    : _RetryPosterImage(
+                                        url: item.icon,
+                                        title: item.title,
+                                        fallback: empty),
+                                if (item.score > 0)
+                                  Positioned(
+                                      top: 6,
+                                      left: 6,
+                                      child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                              color: const Color(0xE6B71C1C),
+                                              borderRadius:
+                                                  BorderRadius.circular(8)),
+                                          child: Text(
+                                              item.score.toStringAsFixed(1),
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight:
+                                                      FontWeight.w700)))),
+                                Positioned.fill(
+                                    child: IgnorePointer(
+                                        child: Extras.overlay(item))),
+                              ])))),
+                  const SizedBox(height: 4),
+                  Text(item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text(item.details,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          const TextStyle(fontSize: 11, color: Colors.white54)),
+                ])));
   }
 }
 
 class PosterGrid extends StatefulWidget {
   final Xtream x;
   final List<Item> items;
-  const PosterGrid(this.x, this.items, {super.key});
+  final int sort0;
+  const PosterGrid(this.x, this.items, {this.sort0 = 0, super.key});
   @override
   State<PosterGrid> createState() => _GridState();
 }
 
 class _GridState extends State<PosterGrid> {
   String q = '';
-  int sort = 0;
+  late int sort = widget.sort0;
   bool good = false;
   static const names = ['Yeni', 'Puan', 'A-Z', 'Yıl'];
   @override
@@ -266,14 +283,14 @@ class _NewState extends State<NewScreen> {
                             ])),
                   ])))));
 
-  Widget strip(List<Item> l, {bool removable = false}) => SizedBox(
-      height: 210,
+  Widget strip(List<Item> l, {bool removable = false, bool big = false}) => SizedBox(
+      height: big ? 262 : 210,
       child: ListView.builder(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           itemCount: l.length,
           itemBuilder: (_, i) => Container(
-              width: 128,
+              width: big ? 160 : 128,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Stack(children: [
                 Positioned.fill(child: Poster(l[i], () => open(l[i]))),
@@ -289,6 +306,12 @@ class _NewState extends State<NewScreen> {
                           icon: const Icon(Icons.close),
                           onPressed: () => remove(l[i]))),
               ]))));
+
+  Widget allLink(String t, Future<List<Item>> Function() f, int sort) =>
+      TextButton(
+          onPressed: () => Navigator.push(
+              context, UiX.route(AllScreen(widget.x, t, f(), sort))),
+          child: const Text('Tümü'));
 
   Widget title(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(14, 14, 12, 8),
@@ -320,8 +343,7 @@ class _NewState extends State<NewScreen> {
       future: f,
       builder: (_, s) {
         if (s.connectionState != ConnectionState.done) {
-          return const SizedBox(
-              height: 210, child: Center(child: CircularProgressIndicator()));
+          return const SkeletonStrip();
         }
         if (s.hasError) {
           return const ListTile(title: Text('Yüklenemedi. Güncelle\'ye bas.'));
@@ -347,23 +369,27 @@ class _NewState extends State<NewScreen> {
             return l.isEmpty ? const SizedBox() : heroes(l);
           }),
       section('En beğenilen 5 film', remote(top),
-          action: IconButton(
+          action: Row(mainAxisSize: MainAxisSize.min, children: [
+            allLink('En beğenilen filmler', () => allMovies, 1),
+            IconButton(
               tooltip: 'Güncelle',
               style: IconButton.styleFrom(
                   backgroundColor: Colors.white10,
                   foregroundColor: Colors.redAccent.shade200),
               icon: const Icon(Icons.refresh, size: 20),
-              onPressed: refreshAll)),
+              onPressed: refreshAll)])),
       if (recent.isNotEmpty)
-        section('İzlemeye devam et', strip(recent, removable: true),
+        section('İzlemeye devam et', strip(recent, removable: true, big: true),
             action: TextButton(
                 onPressed: () async {
                   await Store.clearRecent();
                   if (mounted) setState(() {});
                 },
                 child: const Text('Tümünü sil'))),
-      section('Yeni eklenen filmler', remote(movies)),
-      section('Yeni eklenen / güncellenen diziler', remote(series)),
+      section('Yeni eklenen filmler', remote(movies),
+          action: allLink('Yeni eklenen filmler', () => allMovies, 0)),
+      section('Yeni eklenen / güncellenen diziler', remote(series),
+          action: allLink('Diziler', () => widget.x.items(Kind.series), 0)),
       const SizedBox(height: 16),
     ]));
   }
@@ -431,7 +457,225 @@ class _DetailState extends State<DetailScreen> {
       '${s ~/ 3600}:${'${s ~/ 60 % 60}'.padLeft(2, '0')}:${'${s % 60}'.padLeft(2, '0')}';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      UiX.mobile ? _mobileBuild(context) : _tvBuild(context);
+
+  String _first4(String s) {
+    final m = RegExp(r'(19|20)\d{2}').firstMatch(s);
+    return m == null ? '' : m.group(0)!;
+  }
+
+  String _dur(Map<String, String> m) {
+    final d = (m['duration'] ?? '').trim();
+    final p = d.split(':');
+    if (p.length == 3) {
+      final h = int.tryParse(p[0]) ?? 0, mi = int.tryParse(p[1]) ?? 0;
+      if (h > 0) return '$h sa $mi dk';
+      if (mi > 0) return '$mi dk';
+    }
+    final r = int.tryParse(m['episode_run_time'] ?? '') ?? 0;
+    return r > 0 ? '$r dk' : '';
+  }
+
+  Widget _mobileBuild(BuildContext context) {
+    final i = widget.item;
+    final pos = Store.position(i);
+    final fav = Store.isFavorite(i);
+    final mq = MediaQuery.of(context);
+    final posterH = (mq.size.height * 0.38).clamp(200.0, 340.0).toDouble();
+    Widget plain(String t, {Color c = Colors.white70, double fs = 14}) =>
+        Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(t, style: TextStyle(color: c, fontSize: fs, height: 1.4)));
+    return Scaffold(
+        backgroundColor: Colors.black,
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            actions: [
+              if (!episode)
+                IconButton(
+                    icon: Icon(fav ? Icons.star : Icons.star_border),
+                    onPressed: () async {
+                      await Store.toggle(i);
+                      if (mounted) setState(() {});
+                    })
+            ]),
+        body: Stack(children: [
+          if (i.icon.isNotEmpty)
+            Positioned.fill(
+                child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                    child: Image.network(i.icon,
+                        fit: BoxFit.cover,
+                        cacheWidth: 240,
+                        errorBuilder: (_, __, ___) => const SizedBox()))),
+          Positioned.fill(
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withOpacity(0.30),
+                            Colors.black.withOpacity(0.80),
+                            Colors.black
+                          ],
+                          stops: const [0.0, 0.55, 1.0])))),
+          ListView(
+              padding: EdgeInsets.fromLTRB(
+                  18, mq.padding.top + kToolbarHeight + 4, 18, 32),
+              children: [
+                if (i.icon.isNotEmpty)
+                  Center(
+                      child: Container(
+                          decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: const [
+                                BoxShadow(
+                                    color: Color(0x66E53935),
+                                    blurRadius: 28,
+                                    offset: Offset(0, 8))
+                              ]),
+                          child: ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: Image.network(i.icon,
+                                  height: posterH,
+                                  errorBuilder: (_, __, ___) =>
+                                      SizedBox(height: posterH))))),
+                const SizedBox(height: 18),
+                Text(episode ? i.name : i.title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                FutureBuilder<Map<String, String>>(
+                    future: info,
+                    builder: (_, s) {
+                      final m = s.data ?? <String, String>{};
+                      final yr = Extras.year(i) > 0
+                          ? '${Extras.year(i)}'
+                          : _first4(
+                              '${m['releasedate'] ?? m['releaseDate'] ?? ''}');
+                      final dur = _dur(m);
+                      final g = (m['genre'] ?? '')
+                          .split(RegExp(r'[,/]'))
+                          .first
+                          .trim();
+                      final r = double.tryParse(m['rating'] ?? '') ??
+                          i.score.toDouble();
+                      return Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (r > 0)
+                              UiPill(r.toStringAsFixed(1), icon: Icons.star),
+                            if (yr.isNotEmpty)
+                              UiPill(yr, icon: Icons.calendar_today),
+                            if (dur.isNotEmpty)
+                              UiPill(dur, icon: Icons.schedule),
+                            if (g.isNotEmpty) UiPill(g),
+                            for (final b in Extras.badges(i)) UiPill(b),
+                          ]);
+                    }),
+                const SizedBox(height: 18),
+                if (!series) ...[
+                  FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE53935),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(52),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16))),
+                      onPressed: () => play(i),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 28),
+                      label: Text(pos > 10 ? 'Devam et (${time(pos)})' : 'İzle',
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700))),
+                  if (pos > 10)
+                    TextButton(
+                        onPressed: () => play(i, restart: true),
+                        child: const Text('Baştan başlat')),
+                ],
+                if (!episode)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16))),
+                          onPressed: trailer,
+                          icon: const Icon(Icons.smart_display),
+                          label: const Text('Fragman'))),
+                FutureBuilder<Map<String, String>>(
+                    future: info,
+                    builder: (_, s) {
+                      final m = s.data ?? <String, String>{};
+                      String v(String k) => m[k] ?? '';
+                      return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (v('plot').isNotEmpty) plain(v('plot')),
+                            if (v('director').isNotEmpty)
+                              plain('Yönetmen: ${v('director')}',
+                                  c: Colors.white54, fs: 13),
+                            if (v('cast').isNotEmpty)
+                              plain('Oyuncular: ${v('cast')}',
+                                  c: Colors.white54, fs: 13),
+                          ]);
+                    }),
+                if (series)
+                  FutureBuilder<Map<String, List<Item>>>(
+                      future: seasons,
+                      builder: (_, s) {
+                        if (s.hasError) {
+                          return const Padding(
+                              padding: EdgeInsets.only(top: 16),
+                              child: Text('Bölümler yüklenemedi'));
+                        }
+                        if (!s.hasData) {
+                          return const Padding(
+                              padding: EdgeInsets.only(top: 24),
+                              child:
+                                  Center(child: CircularProgressIndicator()));
+                        }
+                        return Container(
+                            margin: const EdgeInsets.only(top: 16),
+                            decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.06),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: Colors.white10)),
+                            child: ClipRRect(
+                                borderRadius: BorderRadius.circular(18),
+                                child: Column(children: [
+                                  for (final season in s.data!.entries)
+                                    ExpansionTile(
+                                        shape: const Border(),
+                                        collapsedShape: const Border(),
+                                        title: Text('Sezon ${season.key}'),
+                                        children: [
+                                          for (final e in season.value)
+                                            ListTile(
+                                                title: Text(e.name),
+                                                leading: const Icon(
+                                                    Icons.play_arrow),
+                                                subtitle: Store.position(e) > 10
+                                                    ? Text(
+                                                        'Kaldığın yer: ${time(Store.position(e))}')
+                                                    : null,
+                                                onTap: () => play(e))
+                                        ])
+                                ])));
+                      }),
+              ]),
+        ]));
+  }
+
+  Widget _tvBuild(BuildContext context) {
     final i = widget.item;
     final pos = Store.position(i);
     final fav = Store.isFavorite(i);
@@ -582,7 +826,7 @@ class _RetryPosterImageState extends State<_RetryPosterImage> {
   @override void didUpdateWidget(covariant _RetryPosterImage oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.url != widget.url) { _attempt = 0; _failed = false; } }
   @override Widget build(BuildContext context) {
     if (_failed) return _PosterFallback(title: widget.title, fallback: widget.fallback);
-    return Image.network(widget.url, key: ValueKey("${widget.url}#$_attempt"), fit: BoxFit.cover, cacheWidth: 360, errorBuilder: (_, __, ___) {
+    return Image.network(widget.url, key: ValueKey("${widget.url}#$_attempt"), fit: BoxFit.cover, cacheWidth: 360, loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(), errorBuilder: (_, __, ___) {
       if (_attempt < 1) { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() => _attempt += 1); }); return widget.fallback; }
       WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() => _failed = true); });
       return _PosterFallback(title: widget.title, fallback: widget.fallback);
