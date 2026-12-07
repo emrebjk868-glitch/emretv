@@ -7,13 +7,14 @@ import 'tmdb.dart';
 import 'player.dart';
 import 'store.dart';
 import 'extras.dart';
+import 'tv_fancy.dart';
 
 Future<void> openItem(BuildContext c, Xtream x, Item i) {
   final w = i.kind == Kind.live
       ? PlayerScreen(x.url(i), i)
       : DetailScreen(x, i);
   final Route<void> r =
-      UiX.mobile ? UiX.route(w) : MaterialPageRoute<void>(builder: (_) => w);
+      (UiX.mobile || UiX.tv) ? UiX.route(w) : MaterialPageRoute<void>(builder: (_) => w);
   return Navigator.push<void>(c, r);
 }
 
@@ -458,7 +459,19 @@ class _DetailState extends State<DetailScreen> {
 
   @override
   Widget build(BuildContext context) =>
-      UiX.mobile ? _mobileBuild(context) : _tvBuild(context);
+      UiX.mobile
+          ? _mobileBuild(context)
+          : (UiX.tv ? _tvFancyBuild(context) : _tvBuild(context));
+
+  Widget _tvFancyBuild(BuildContext context) => TvFxDetail(
+      item: widget.item,
+      series: series,
+      episode: episode,
+      info: info,
+      seasons: seasons,
+      onPlay: (e, r) => play(e, restart: r),
+      onTrailer: trailer,
+      onFav: () => Store.toggle(widget.item));
 
   String _first4(String s) {
     final m = RegExp(r'(19|20)\d{2}').firstMatch(s);

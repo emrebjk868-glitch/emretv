@@ -198,7 +198,9 @@ class _PlayerState extends State<PlayerScreen> {
     _seekHoldTimer = null;
   }
 
-  final player = Player();
+  final player = Player(
+      configuration: PlayerConfiguration(
+          bufferSize: UiX.tv ? 128 * 1024 * 1024 : 32 * 1024 * 1024));
   late final controller = VideoController(
     player,
     configuration: const VideoControllerConfiguration(
@@ -262,7 +264,32 @@ class _PlayerState extends State<PlayerScreen> {
     try {
       final dynamic p = player.platform;
       if (p != null) {
-        final props = live
+        final props = UiX.tv
+            ? const [
+                ['hwdec', 'mediacodec,mediacodec-copy'],
+                ['profile', 'fast'],
+                ['scale', 'bilinear'],
+                ['cscale', 'bilinear'],
+                ['dscale', 'bilinear'],
+                ['deband', 'no'],
+                ['dither-depth', 'no'],
+                ['interpolation', 'no'],
+                ['video-sync', 'audio'],
+                ['framedrop', 'decoder+vo'],
+                ['vd-lavc-skiploopfilter', 'nonref'],
+                ['vd-lavc-fast', 'yes'],
+                ['cache', 'yes'],
+                ['cache-secs', '40'],
+                ['demuxer-max-bytes', '96MiB'],
+                ['demuxer-max-back-bytes', '16MiB'],
+                ['demuxer-readahead-secs', '30'],
+                ['network-timeout', '20'],
+                [
+                  'stream-lavf-o',
+                  'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5'
+                ],
+              ]
+            : live
             ? const [
                 ['hwdec', 'mediacodec'],
                 ['profile', 'fast'],

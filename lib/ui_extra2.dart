@@ -6,6 +6,7 @@ import 'posters.dart';
 // UiX.mobile yalnizca lib/main.dart icinde true yapilir.
 class UiX {
   static bool mobile = false;
+  static bool tv = false;
 
   static Route<void> route(Widget w) => PageRouteBuilder<void>(
       opaque: true,

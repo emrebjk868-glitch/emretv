@@ -15,6 +15,7 @@ import 'extras.dart';
 part 'tv_live.dart';
 part 'tv_login.dart';
 part 'tv_extra.dart';
+part 'tv_wide.dart';
 
 String _tvBuildUrl(Xtream x, Item item) {
   final u = Uri.encodeComponent(x.user);
@@ -61,6 +62,7 @@ double _s(BuildContext c, double v) => v * MediaQuery.of(c).size.width / 1280;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  UiX.tv = true;
   Store.prefs = await SharedPreferences.getInstance();
   HardwareKeyboard.instance.addHandler(_kb);
   runApp(TvApp(await Store.account()));
@@ -204,12 +206,14 @@ Widget _img(BuildContext c, Item i) {
             fit: BoxFit.contain,
             cacheWidth: 320,
             gaplessPlayback: true,
+            loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(),
             errorBuilder: (_, __, ___) => ph()));
   }
   return Image.network(i.icon,
       fit: BoxFit.cover,
       cacheWidth: 600,
       gaplessPlayback: true,
+      loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(),
       errorBuilder: (_, __, ___) => ph());
 }
 
@@ -338,8 +342,9 @@ class TvPoster extends StatelessWidget {
 class TvRow extends StatelessWidget {
   final String title;
   final List<Item> items;
-  final Xtream x;
-  const TvRow(this.title, this.items, this.x, {super.key});
+    final Xtream x;
+  final VoidCallback? onAll;
+  const TvRow(this.title, this.items, this.x, {this.onAll, super.key});
 
   @override
   Widget build(BuildContext context) =>
@@ -353,8 +358,32 @@ class TvRow extends StatelessWidget {
               Text(title,
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: _s(context, 22),
+                                            fontSize: _s(context, 22),
                       fontWeight: FontWeight.w700)),
+              if (onAll != null) ...[
+                const SizedBox(width: 18),
+                TvTile(
+                    scale: 1.06,
+                    onTap: onAll!,
+                    builder: (c, f) => Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: _s(c, 14), vertical: _s(c, 5)),
+                        decoration: BoxDecoration(
+                            color: f ? Colors.white : const Color(0xFF1E1E28),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: f ? Colors.white : Colors.white24)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text('Tümü',
+                              style: TextStyle(
+                                  color: f ? Colors.black : Colors.white,
+                                  fontSize: _s(c, 14),
+                                  fontWeight: FontWeight.w700)),
+                          Icon(Icons.chevron_right_rounded,
+                              size: _s(c, 18),
+                              color: f ? Colors.black : Colors.white),
+                        ]))),
+              ],
             ])),
         SizedBox(
             height: _s(context, 150) * 1.5 + _s(context, 82),
@@ -554,6 +583,13 @@ class _TvHeroState extends State<TvHero> {
   }
 }
 
+void _tvAll(BuildContext c, TvData d, Kind k, int sort) =>
+    Navigator.push<void>(
+        c,
+        UiX.route(Scaffold(
+            backgroundColor: _bg,
+            body: SafeArea(child: TvGrid(d, k, sort0: sort)))));
+
 class TvHomePage extends StatefulWidget {
   final TvData d;
   const TvHomePage(this.d, {super.key});
@@ -633,15 +669,21 @@ class _TvHomePageState extends State<TvHomePage> {
                 if (top.isNotEmpty || newMovies.isNotEmpty)
   TvHero(top.isNotEmpty ? top.take(10).toList() : newMovies.take(10).toList(), d.x),
                 if (Store.recent().where((i) => i.kind != Kind.live).isNotEmpty)
-                  TvRow(
+                  TvWideRow(
                       'İzlemeye devam et',
                       Store.recent()
                           .where((i) => i.kind != Kind.live)
                           .toList(),
                       d.x),
-                if (top.isNotEmpty) TvRow('En Beğenilenler', top, d.x),
-                if (newMovies.isNotEmpty) TvRow('Yeni Filmler', newMovies, d.x),
-                if (newSeries.isNotEmpty) TvRow('Yeni Diziler', newSeries, d.x),
+                if (top.isNotEmpty)
+                  TvRow('En Beğenilenler', top, d.x,
+                      onAll: () => _tvAll(c, d, Kind.movie, 1)),
+                if (newMovies.isNotEmpty)
+                  TvRow('Yeni Filmler', newMovies, d.x,
+                      onAll: () => _tvAll(c, d, Kind.movie, 0)),
+                if (newSeries.isNotEmpty)
+                  TvRow('Yeni Diziler', newSeries, d.x,
+                      onAll: () => _tvAll(c, d, Kind.series, 0)),
               ],
             );
           },
@@ -653,7 +695,8 @@ class _TvHomePageState extends State<TvHomePage> {
 class TvGrid extends StatefulWidget {
   final TvData d;
   final Kind kind;
-  const TvGrid(this.d, this.kind, {super.key});
+  final int sort0;
+  const TvGrid(this.d, this.kind, {this.sort0 = 0, super.key});
   @override
   State<TvGrid> createState() => _TvGridState();
 }
@@ -661,7 +704,7 @@ class TvGrid extends StatefulWidget {
 class _TvGridState extends State<TvGrid> {
   List<Category> cats = [];
   Category? cat; // null = Tümü
-  int sort = 0;
+    late int sort = widget.sort0;
   bool good = false, edit = false;
   static const sorts = ['Yeni', 'Puan', 'A-Z', 'Yıl'];
 
