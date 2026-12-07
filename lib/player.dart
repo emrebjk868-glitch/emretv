@@ -23,6 +23,8 @@ class PlayerScreen extends StatefulWidget {
 class _PlayerState extends State<PlayerScreen> {
   static bool _handoff = false;
   double speed = 1.0;
+  bool introShow = false;
+  Timer? introTimer;
   int? nextIn;
   Timer? nextTimer;
   StreamSubscription? doneSub;
@@ -355,6 +357,12 @@ class _PlayerState extends State<PlayerScreen> {
       say('Kaldığın yerden devam ediliyor');
     }
     if (closed) return;
+    if (!live && saved <= 10) {
+      setState(() => introShow = true);
+      introTimer = Timer(const Duration(seconds: 5), () {
+        if (mounted) setState(() => introShow = false);
+      });
+    }
     ready = true;
     if (!live) doneSub = player.stream.completed.listen((c) {
       if (c) onDone();
@@ -382,6 +390,7 @@ class _PlayerState extends State<PlayerScreen> {
     sleepTimer?.cancel();
     player.dispose();
     nextTimer?.cancel();
+    introTimer?.cancel();
     doneSub?.cancel();
     final h = _handoff;
     _handoff = false;
@@ -521,29 +530,21 @@ class _PlayerState extends State<PlayerScreen> {
                             speed: speed,
                           ),
                         ])))),
-            if (!live)
+            if (!live && introShow && nextIn == null)
               Positioned(
                   right: 20,
                   bottom: _showControls ? 120 : 28,
-                  child: StreamBuilder<Duration>(
-                      stream: player.stream.position,
-                      initialData: player.state.position,
-                      builder: (_, s) {
-                        final p = (s.data ?? Duration.zero).inSeconds;
-                        if (p > 300 || nextIn != null) {
-                          return const SizedBox();
-                        }
-                        return FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: Colors.black),
-                            onPressed: () {
-                              skipIntro();
-                              _armHudAutoHide();
-                            },
-                            icon: const Icon(Icons.skip_next),
-                            label: const Text('İntroyu atla'));
-                      })),
+                  child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white.withOpacity(0.28),
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54)),
+                      onPressed: () {
+                        skipIntro();
+                        setState(() => introShow = false);
+                      },
+                      icon: const Icon(Icons.skip_next),
+                      label: const Text('İntroyu atla'))),
             if (nextIn != null)
               Positioned(
                   right: 16,

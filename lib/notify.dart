@@ -21,7 +21,7 @@ class Notifier {
   static Future<void> _setup() async {
     if (_init) return;
     await _p.initialize(const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+        android: AndroidInitializationSettings('ic_stat')));
     _init = true;
   }
 
@@ -73,15 +73,27 @@ class Notifier {
     } catch (_) {}
   }
 
-  static Future<void> test() async {
-    await _setup();
-    await _p.show(
-        1,
-        'EmreTV',
-        'Test bildirimi: bildirimler çalışıyor',
-        const NotificationDetails(
-            android: AndroidNotificationDetails('episodes', 'Yeni bölümler',
-                importance: Importance.high, priority: Priority.high)));
+  static Future<String> test() async {
+    try {
+      await _setup();
+      final a = _p.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await a?.requestNotificationsPermission();
+      final on = await a?.areNotificationsEnabled();
+      if (on == false) {
+        return "Bildirim izni kapalı. Telefon Ayarlar > Uygulamalar > EmreTV > Bildirimler'i aç.";
+      }
+      await _p.show(
+          1,
+          'EmreTV',
+          'Test bildirimi: bildirimler çalışıyor',
+          const NotificationDetails(
+              android: AndroidNotificationDetails('episodes', 'Yeni bölümler',
+                  importance: Importance.high, priority: Priority.high)));
+      return 'Test bildirimi gönderildi';
+    } catch (e) {
+      return 'Bildirim hatası: $e';
+    }
   }
 
   static Future<void> _show(Item s, int add) async {
