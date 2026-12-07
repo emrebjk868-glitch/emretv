@@ -512,7 +512,7 @@ class _PlayerState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final bar = MaterialVideoControlsThemeData(
-      displaySeekBar: !live,
+      displaySeekBar: true,
       seekOnDoubleTap: !live && !UiX.mobile,
       volumeGesture: true,
       brightnessGesture: true,
