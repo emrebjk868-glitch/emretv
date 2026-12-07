@@ -1,0 +1,407 @@
+part of 'main_tv.dart';
+
+// Canli TV: kanal listesi + kucuk canli onizleme + tam ekran (kanal degistirmeli)
+
+class TvLive extends StatefulWidget {
+  final TvData d;
+  const TvLive(this.d, {super.key});
+  @override
+  State<TvLive> createState() => _TvLiveState();
+}
+
+class _TvLiveState extends State<TvLive> {
+  List<Category> cats = [
+    Category('__fav', 'Favori kanallar'),
+    Category('__rec', 'Son izlenenler')
+  ];
+  Category? cat;
+  Future<List<Item>>? chans;
+  List<Item> list = [];
+  Item? sel, playing;
+  Timer? t, pt;
+  Player? _pl;
+  VideoController? _vc;
+  Player get player => _pl ??= Player();
+  VideoController get controller => _vc ??= VideoController(player);
+
+  @override
+  void initState() {
+    super.initState();
+    cat = cats.first;
+    _load();
+    widget.d.cats(Kind.live).then((l) {
+      if (!mounted) return;
+      final hid = Store.hidden(Kind.live);
+      final real = l.where((c) => !hid.contains(c.id)).toList();
+      setState(() {
+        cats = [...cats, ...real];
+        final noFav = Store.favorites().every((i) => i.kind != Kind.live);
+        if (noFav && real.isNotEmpty) {
+          cat = real.first;
+          _load();
+        }
+      });
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    pt?.cancel();
+    _pl?.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    final c = cat!;
+    if (c.id == '__fav') {
+      chans = Future.value(
+          Store.favorites().where((i) => i.kind == Kind.live).toList());
+    } else if (c.id == '__rec') {
+      chans = Future.value(
+          Store.recent().where((i) => i.kind == Kind.live).toList());
+    } else {
+      chans = widget.d.cat(Kind.live, c.id);
+    }
+  }
+
+  void _pick(Category c, {bool now = false}) {
+    if (cat?.id == c.id) return;
+    t?.cancel();
+    void go() {
+      if (!mounted) return;
+      setState(() {
+        cat = c;
+        _load();
+      });
+    }
+
+    if (now) {
+      go();
+    } else {
+      t = Timer(const Duration(milliseconds: 350), go);
+    }
+  }
+
+  // Secili kanali kucuk ekranda oynat
+  void _play(Item it) {
+    playing = it;
+    player.open(Media(widget.d.x.url(it)));
+  }
+
+  // Kanal uzerine gelince 0.7 sn sonra onizlemeyi baslat
+  void _focus(Item it) {
+    setState(() => sel = it);
+    pt?.cancel();
+    pt = Timer(const Duration(milliseconds: 700), () {
+      if (mounted && sel?.key == it.key && playing?.key != it.key) _play(it);
+    });
+  }
+
+  // Tam ekranda kanal degistir: dir=1 sonraki, dir=-1 onceki
+  void zap(int dir) {
+    if (list.isEmpty) return;
+    final k = playing?.key;
+    var i = list.indexWhere((e) => e.key == k);
+    i = i < 0 ? 0 : (i + dir) % list.length;
+    final it = list[i];
+    pt?.cancel();
+    _play(it);
+    Store.setLastLive(it);
+    setState(() => sel = it);
+  }
+
+  // Ayni oynaticiyla tam ekran: kanal yeniden baglanmaz
+  Future<void> _full(Item it) async {
+    pt?.cancel();
+    if (playing?.key != it.key) _play(it);
+    sel = it;
+    Store.setLastLive(it);
+    await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => _TvFull(this)));
+    if (mounted) setState(() {});
+  }
+
+  Widget _chan(Item it) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(children: [
+        Expanded(
+            child: TvTile(
+                scale: 1.03,
+                onTap: () => _full(it),
+                onFocus: () => _focus(it),
+                builder: (c, f) => Container(
+                    padding: EdgeInsets.all(_s(c, 8)),
+                    decoration: BoxDecoration(
+                        color: f ? Colors.white : const Color(0x14FFFFFF),
+                        borderRadius: BorderRadius.circular(10)),
+                    child: Row(children: [
+                      SizedBox(
+                          width: _s(c, 48),
+                          height: _s(c, 48),
+                          child: _img(c, it)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Text(it.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: f ? Colors.black : Colors.white,
+                                  fontSize: _s(c, 16)))),
+                    ])))),
+        const SizedBox(width: 6),
+        TvTile(
+            scale: 1.15,
+            onTap: () async {
+              await Store.toggle(it);
+              if (!mounted) return;
+              setState(() {
+                if (cat?.id == '__fav') _load();
+              });
+            },
+            builder: (c, f) => Container(
+                padding: EdgeInsets.all(_s(c, 10)),
+                decoration: BoxDecoration(
+                    color: f ? Colors.white : const Color(0x14FFFFFF),
+                    shape: BoxShape.circle),
+                child: Icon(
+                    Store.isFavorite(it)
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    color: Store.isFavorite(it)
+                        ? const Color(0xFFFFC107)
+                        : (f ? Colors.black : Colors.white54),
+                    size: _s(c, 24)))),
+      ]));
+
+  Widget _preview(BuildContext c) {
+    final it = sel;
+    return Container(
+        margin: EdgeInsets.only(bottom: _s(c, 24)),
+        padding: EdgeInsets.all(_s(c, 16)),
+        decoration: BoxDecoration(
+            color: const Color(0x14FFFFFF),
+            borderRadius: BorderRadius.circular(16)),
+        child: it == null
+            ? _msg('Bir kanal seç')
+            : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                TvTile(
+                    scale: 1.04,
+                    onTap: () => _full(it),
+                    builder: (c, f) => Container(
+                        decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: f ? Colors.white : Colors.transparent,
+                                width: 3)),
+                        child: ClipRRect(
+                            borderRadius: BorderRadius.circular(9),
+                            child: AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: Video(
+                                    controller: controller,
+                                    controls: NoVideoControls))))),
+                SizedBox(height: _s(c, 14)),
+                Text(it.name,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: _s(c, 20),
+                        fontWeight: FontWeight.w700)),
+                SizedBox(height: _s(c, 8)),
+                Text('OK: tam ekran izle',
+                    style: TextStyle(
+                        color: Colors.white54, fontSize: _s(c, 14))),
+              ]));
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: EdgeInsets.fromLTRB(
+          _s(context, 24), _s(context, 24), _s(context, 24), 0),
+      child: Row(children: [
+        SizedBox(
+            width: _s(context, 210),
+            child: ListView.builder(
+                itemCount: cats.length,
+                itemBuilder: (c, i) {
+                  final k = cats[i];
+                  final on = cat?.id == k.id;
+                  return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TvTile(
+                          scale: 1.03,
+                          onTap: () => _pick(k, now: true),
+                          onFocus: () => _pick(k),
+                          builder: (c, f) => Container(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: _s(c, 12)),
+                              decoration: BoxDecoration(
+                                  color: f
+                                      ? Colors.white
+                                      : on
+                                          ? const Color(0x33E53935)
+                                          : const Color(0x14FFFFFF),
+                                  borderRadius: BorderRadius.circular(10)),
+                              child: Text(k.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: f ? Colors.black : Colors.white,
+                                      fontSize: _s(c, 15),
+                                      fontWeight: on
+                                          ? FontWeight.w700
+                                          : FontWeight.w400)))));
+                })),
+        const SizedBox(width: 16),
+        SizedBox(
+            width: _s(context, 400),
+            child: FutureBuilder<List<Item>>(
+                future: chans,
+                builder: (c, s) {
+                  if (s.hasError) return _msg('Kanallar yüklenemedi.');
+                  if (!s.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final l = s.data!;
+                  list = l;
+                  if (l.isEmpty) {
+                    return _msg(cat?.id == '__fav'
+                        ? 'Favori kanal yok. Bir kanalın sağındaki yıldızda OK’a basarak ekle.'
+                        : 'Bu listede kanal yok.');
+                  }
+                  return ListView.builder(
+                      itemCount: l.length,
+                      itemBuilder: (c, i) => _chan(l[i]));
+                })),
+        const SizedBox(width: 16),
+        Expanded(child: _preview(context)),
+      ]));
+}
+
+// Tam ekran canli yayin: Asagi/CH+ sonraki, Yukari/CH- onceki kanal
+class _TvFull extends StatefulWidget {
+  final _TvLiveState o;
+  const _TvFull(this.o);
+  @override
+  State<_TvFull> createState() => _TvFullState();
+}
+
+class _TvFullState extends State<_TvFull> {
+  Timer? hide;
+  bool show = true;
+  String quality = '';
+  StreamSubscription? hs;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    hs = widget.o.player.stream.height.listen((h) {
+      if (!mounted || h == null || h <= 0) return;
+      setState(() => quality = h >= 2100 ? '4K' : '${h}p');
+    });
+    _flash();
+  }
+
+  @override
+  void dispose() {
+    hide?.cancel();
+    hs?.cancel();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  // Kanal bilgisini 4 sn goster
+  void _flash() {
+    hide?.cancel();
+    setState(() => show = true);
+    hide = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => show = false);
+    });
+  }
+
+  void _zap(int d) {
+    quality = '';
+    widget.o.zap(d);
+    _flash();
+  }
+
+  KeyEventResult _key(FocusNode n, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowDown ||
+        k == LogicalKeyboardKey.channelUp ||
+        k == LogicalKeyboardKey.pageDown) {
+      _zap(1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowUp ||
+        k == LogicalKeyboardKey.channelDown ||
+        k == LogicalKeyboardKey.pageUp) {
+      _zap(-1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) {
+      _flash();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.mediaPlayPause) {
+      widget.o.player.playOrPause();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final it = widget.o.playing;
+    return Scaffold(
+        backgroundColor: Colors.black,
+        body: Focus(
+            autofocus: true,
+            onKeyEvent: _key,
+            child: Stack(children: [
+              Positioned.fill(
+                  child: Video(
+                      controller: widget.o.controller,
+                      controls: NoVideoControls,
+                      fit: BoxFit.contain)),
+              Positioned(
+                  left: _s(context, 32),
+                  top: _s(context, 28),
+                  child: AnimatedOpacity(
+                      opacity: show ? 1 : 0,
+                      duration: const Duration(milliseconds: 250),
+                      child: Container(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: _s(context, 16),
+                              vertical: _s(context, 8)),
+                          decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(10)),
+                          child: Text(
+                              quality.isEmpty
+                                  ? (it?.name ?? '')
+                                  : '${it?.name ?? ''}   •   $quality',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: _s(context, 22),
+                                  fontWeight: FontWeight.w700))))),
+              Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: _s(context, 24),
+                  child: AnimatedOpacity(
+                      opacity: show ? 1 : 0,
+                      duration: const Duration(milliseconds: 250),
+                      child: Text('▲▼ kanal değiştir   •   Geri: listeye dön',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: _s(context, 16))))),
+            ])));
+  }
+}

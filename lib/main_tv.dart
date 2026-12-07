@@ -11,8 +11,10 @@ import 'discover.dart';
 import 'posters.dart';
 import 'screens.dart';
 import 'store.dart';
+import 'extras.dart';
 part 'tv_live.dart';
 part 'tv_login.dart';
+part 'tv_extra.dart';
 
 String _tvBuildUrl(Xtream x, Item item) {
   final u = Uri.encodeComponent(x.user);
@@ -123,25 +125,43 @@ class _TvAppState extends State<TvApp> {
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFFD32F2F), brightness: Brightness.dark),
-          scaffoldBackgroundColor: _bg),
-      home: widget.x == null ? const TvLogin() : TvHome(widget.x!));
+          scaffoldBackgroundColor: _bg,
+          focusColor: const Color(0x55FFFFFF),
+          filledButtonTheme: FilledButtonThemeData(style: tvFocusStyle),
+          outlinedButtonTheme: OutlinedButtonThemeData(style: tvFocusStyle),
+          textButtonTheme: TextButtonThemeData(style: tvFocusStyle),
+          iconButtonTheme: IconButtonThemeData(style: tvFocusStyle)),
+      home: SplashGate(
+          widget.x == null ? const TvLogin() : TvHome(widget.x!)));
 }
 
 // ---------------------------------------------------------------- veri
 
 class TvData {
   final Xtream x;
-  final Future<List<Item>> movies, series;
-  final Future<List<List<Item>>> both;
+  late Future<List<Item>> movies, series;
+  late Future<List<List<Item>>> both;
   Future<List<Item>>? _live;
   final Map<String, Future<List<Item>>> _cache = {};
   final Map<int, Future<List<Category>>> _cats = {};
 
-  TvData._(this.x, this.movies, this.series)
-      : both = Future.wait<List<Item>>([movies, series]);
+  TvData(this.x) {
+    _init();
+  }
 
-  factory TvData(Xtream x) =>
-      TvData._(x, x.items(Kind.movie), x.items(Kind.series));
+  void _init() {
+    movies = x.items(Kind.movie);
+    series = x.items(Kind.series);
+    both = Future.wait<List<Item>>([movies, series]);
+  }
+
+  /// Guncelle: tum listeleri sunucudan yeniden cek
+  void reload() {
+    _live = null;
+    _cache.clear();
+    _cats.clear();
+    _init();
+  }
 
   Future<List<Item>> get live => _live ??= x.items(Kind.live);
 
@@ -248,7 +268,10 @@ class TvPoster extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
       width: w ?? _s(context, 150),
       child: TvTile(
-          onTap: () => openItem(context, x, item),
+          onTap: () async {
+            await openItem(context, x, item);
+            Refresh.tick.value++;
+          },
           builder: (c, f) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -273,6 +296,9 @@ class TvPoster extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(9),
                                 child: Stack(fit: StackFit.expand, children: [
                                   _img(c, item),
+                                  Positioned.fill(
+                                      child: IgnorePointer(
+                                          child: Extras.overlay(item))),
                                   if (item.kind != Kind.live && item.score > 0)
                                     Positioned(
                                         top: 6,
@@ -293,12 +319,19 @@ class TvPoster extends StatelessWidget {
                                                         FontWeight.w700)))),
                                 ])))),
                     const SizedBox(height: 6),
-                    Text(item.name,
-                        maxLines: 2,
+                    Text(item.title,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: f ? Colors.white : Colors.white70,
+                            color: f ? Colors.white : Colors.white,
+                            fontWeight: FontWeight.w600,
                             fontSize: _s(c, 13))),
+                    if (item.details.isNotEmpty)
+                      Text(item.details,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: Colors.white54, fontSize: _s(c, 11))),
                   ])));
 }
 
@@ -380,10 +413,7 @@ class _TvHeroState extends State<TvHero> {
   }
 
   void _openItem(Item item) {
-    final url = _streamUrl(item);
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => PlayerScreen(url, item)),
-    );
+    openItem(context, widget.x, item).then((_) => Refresh.tick.value++);
   }
 
   @override
@@ -535,9 +565,13 @@ class _TvHomePageState extends State<TvHomePage> {
   int _rev = 0;
 
   void _reload() {
+    widget.d.reload();
     setState(() {
       _rev++;
     });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Listeler yenileniyor...'),
+        duration: Duration(seconds: 2)));
   }
 
   @override
@@ -598,6 +632,13 @@ class _TvHomePageState extends State<TvHomePage> {
               children: [
                 if (top.isNotEmpty || newMovies.isNotEmpty)
   TvHero(top.isNotEmpty ? top.take(10).toList() : newMovies.take(10).toList(), d.x),
+                if (Store.recent().where((i) => i.kind != Kind.live).isNotEmpty)
+                  TvRow(
+                      'İzlemeye devam et',
+                      Store.recent()
+                          .where((i) => i.kind != Kind.live)
+                          .toList(),
+                      d.x),
                 if (top.isNotEmpty) TvRow('En Beğenilenler', top, d.x),
                 if (newMovies.isNotEmpty) TvRow('Yeni Filmler', newMovies, d.x),
                 if (newSeries.isNotEmpty) TvRow('Yeni Diziler', newSeries, d.x),
@@ -620,89 +661,125 @@ class TvGrid extends StatefulWidget {
 class _TvGridState extends State<TvGrid> {
   List<Category> cats = [];
   Category? cat; // null = Tümü
+  int sort = 0;
+  bool good = false, edit = false;
+  static const sorts = ['Yeni', 'Puan', 'A-Z', 'Yıl'];
 
   @override
   void initState() {
     super.initState();
     widget.d.cats(widget.kind).then((l) {
       if (!mounted) return;
-      final hid = Store.hidden(widget.kind);
-      setState(() => cats = l.where((c) => !hid.contains(c.id)).toList());
+      setState(() => cats = l);
     }).catchError((_) {});
+  }
+
+  Future<void> _toggleEdit() async {
+    if (!edit && !await askPin(context)) return;
+    if (!mounted) return;
+    setState(() {
+      edit = !edit;
+      if (!edit &&
+          cat != null &&
+          Store.hidden(widget.kind).contains(cat!.id)) {
+        cat = null;
+      }
+    });
   }
 
   Future<List<Item>> get _items => cat == null
       ? (widget.kind == Kind.movie ? widget.d.movies : widget.d.series)
       : widget.d.cat(widget.kind, cat!.id);
 
-  Widget _chip(String name, Category? k) {
-    final on = cat?.id == k?.id;
-    return Padding(
-        padding: const EdgeInsets.only(right: 10),
-        child: TvTile(
-            scale: 1.06,
-            onTap: () => setState(() => cat = k),
-            builder: (c, f) => Container(
-                padding: EdgeInsets.symmetric(
-                    horizontal: _s(c, 18), vertical: _s(c, 8)),
-                decoration: BoxDecoration(
-                    color: f
-                        ? Colors.white
-                        : on
-                            ? _red
-                            : const Color(0x14FFFFFF),
-                    borderRadius: BorderRadius.circular(24)),
-                child: Text(name,
-                    style: TextStyle(
-                        color: f ? Colors.black : Colors.white,
-                        fontSize: _s(c, 15),
-                        fontWeight: on ? FontWeight.w700 : FontWeight.w400)))));
-  }
-
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-            padding: EdgeInsets.fromLTRB(
-                _s(context, 40), _s(context, 24), 0, _s(context, 10)),
-            child: Text(widget.kind == Kind.movie ? 'Filmler' : 'Diziler',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: _s(context, 28),
-                    fontWeight: FontWeight.w800))),
-        SizedBox(
-            height: _s(context, 56),
-            child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(
-                    horizontal: _s(context, 40), vertical: 6),
-                children: [
-                  _chip('Tümü', null),
-                  for (final k in cats) _chip(k.name, k),
-                ])),
-        Expanded(
-            child: FutureBuilder<List<Item>>(
-                future: _items,
-                builder: (c, s) {
-                  if (s.hasError) return _msg('Yüklenemedi.');
-                  if (!s.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final l = s.data!;
-                  if (l.isEmpty) return _msg('Bu kategoride içerik yok.');
-                  return GridView.builder(
-                      padding: EdgeInsets.fromLTRB(_s(c, 40), _s(c, 12),
-                          _s(c, 40), 40),
-                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: _s(c, 190),
-                          mainAxisSpacing: 16,
-                          crossAxisSpacing: 16,
-                          childAspectRatio: 190 / (190 * 1.5 + 52)),
-                      itemCount: l.length,
-                      itemBuilder: (c, i) =>
-                          TvPoster(l[i], widget.d.x, w: double.infinity));
-                })),
-      ]);
+  Widget build(BuildContext context) {
+    final hid = Store.hidden(widget.kind);
+    final shown =
+        edit ? cats : cats.where((c) => !hid.contains(c.id)).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+          padding: EdgeInsets.fromLTRB(
+              _s(context, 40), _s(context, 24), 0, _s(context, 10)),
+          child: Text(widget.kind == Kind.movie ? 'Filmler' : 'Diziler',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: _s(context, 28),
+                  fontWeight: FontWeight.w800))),
+      SizedBox(
+          height: _s(context, 56),
+          child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(
+                  horizontal: _s(context, 40), vertical: 6),
+              children: [
+                _tvChip(context, edit ? 'Bitti' : 'Düzenle', _toggleEdit,
+                    icon: edit ? Icons.check_rounded : Icons.tune_rounded),
+                if (!edit)
+                  _tvChip(context, 'Tümü', () => setState(() => cat = null),
+                      on: cat == null),
+                for (final k in shown)
+                  _tvChip(
+                      context,
+                      k.name,
+                      edit
+                          ? () async {
+                              await Store.setHidden(
+                                  widget.kind, k.id, !hid.contains(k.id));
+                              if (mounted) setState(() {});
+                            }
+                          : () => setState(() => cat = k),
+                      on: !edit && cat?.id == k.id,
+                      dim: edit && hid.contains(k.id),
+                      icon: edit && hid.contains(k.id)
+                          ? Icons.visibility_off_rounded
+                          : null),
+              ])),
+      SizedBox(
+          height: _s(context, 52),
+          child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(
+                  horizontal: _s(context, 40), vertical: 4),
+              children: [
+                for (var i = 0; i < sorts.length; i++)
+                  _tvChip(context, sorts[i], () => setState(() => sort = i),
+                      on: sort == i,
+                      icon: i == 0 ? Icons.swap_vert_rounded : null),
+                _tvChip(context, 'Puan 7+', () => setState(() => good = !good),
+                    on: good, icon: Icons.star_rounded),
+              ])),
+      Expanded(
+          child: FutureBuilder<List<Item>>(
+              future: _items,
+              builder: (c, s) {
+                if (s.hasError) return _msg('Yüklenemedi.');
+                if (!s.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                var l = List<Item>.of(s.data!);
+                if (good) l = l.where((e) => e.score >= 7).toList();
+                if (sort == 0) l.sort((a, b) => b.added.compareTo(a.added));
+                if (sort == 1) l.sort((a, b) => b.score.compareTo(a.score));
+                if (sort == 2) l.sort((a, b) => a.title.compareTo(b.title));
+                if (sort == 3) {
+                  l.sort((a, b) => Extras.year(b).compareTo(Extras.year(a)));
+                }
+                if (l.isEmpty) return _msg('Bu listede içerik yok.');
+                return GridView.builder(
+                    key: ValueKey('$sort$good${cat?.id}'),
+                    padding: EdgeInsets.fromLTRB(
+                        _s(c, 40), _s(c, 12), _s(c, 40), 40),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: _s(c, 190),
+                        mainAxisSpacing: 16,
+                        crossAxisSpacing: 16,
+                        childAspectRatio: 190 / (190 * 1.5 + 52)),
+                    itemCount: l.length,
+                    itemBuilder: (c, i) =>
+                        TvPoster(l[i], widget.d.x, w: double.infinity));
+              })),
+    ]);
+  }
 }
 
 // ---------------------------------------------------------------- arama
@@ -749,6 +826,7 @@ class _TvSearchState extends State<TvSearch> {
         res = out;
         busy = false;
       });
+      if (out.isNotEmpty) Extras.addQuery(raw);
     } catch (_) {
       if (mounted) setState(() => busy = false);
     }
@@ -785,7 +863,14 @@ class _TvSearchState extends State<TvSearch> {
             child: busy
                 ? const Center(child: CircularProgressIndicator())
                 : res.isEmpty
-                    ? _msg('Aramak için en az 2 harf yaz.')
+                    ? (c.text.trim().length < 2
+                        ? Extras.recentBox((q) {
+                            c.text = q;
+                            _run(q);
+                          }, () {
+                            if (mounted) setState(() {});
+                          })
+                        : _msg('Sonuç bulunamadı.'))
                     : GridView.builder(
                         padding: EdgeInsets.fromLTRB(_s(context, 40),
                             _s(context, 12), _s(context, 40), 40),
@@ -814,10 +899,37 @@ class TvFav extends StatelessWidget {
       return _msg(
           'Henüz favori ya da izleme geçmişi yok. Canlı TV’de kanalın sağındaki yıldıza bas.');
     }
-    return ListView(padding: const EdgeInsets.only(top: 20, bottom: 40), children: [
-      if (fav.isNotEmpty) TvRow('Favoriler', fav, x),
-      if (rec.isNotEmpty) TvRow('Son izlenenler', rec, x),
-    ]);
+    return ListView(
+        padding: const EdgeInsets.only(top: 20, bottom: 40),
+        children: [
+          if (fav.isNotEmpty) ...[
+            Padding(
+                padding: EdgeInsets.fromLTRB(_s(context, 40), 0, 0, 0),
+                child: Row(children: [
+                  _tvBtn(context, 'Favorileri sırala', Icons.swap_vert_rounded,
+                      () async {
+                    await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const TvFavOrder()));
+                    Refresh.tick.value++;
+                  }),
+                ])),
+            TvRow('Favoriler', fav, x),
+          ],
+          if (rec.isNotEmpty) ...[
+            TvRow('Son izlenenler', rec, x),
+            Padding(
+                padding: EdgeInsets.fromLTRB(_s(context, 40), 0, 0, 0),
+                child: Row(children: [
+                  _tvBtn(context, 'Geçmişi temizle',
+                      Icons.delete_outline_rounded, () async {
+                    await Store.clearRecent();
+                    Refresh.tick.value++;
+                  }),
+                ])),
+          ],
+        ]);
   }
 }
 
@@ -833,6 +945,22 @@ class TvHome extends StatefulWidget {
 class _TvHomeState extends State<TvHome> {
   int tab = 0;
   late final TvData d = TvData(widget.x);
+
+  void _rf() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    Refresh.tick.addListener(_rf);
+  }
+
+  @override
+  void dispose() {
+    Refresh.tick.removeListener(_rf);
+    super.dispose();
+  }
   static const _icons = [
     Icons.home_rounded,
     Icons.explore_rounded,
@@ -840,7 +968,8 @@ class _TvHomeState extends State<TvHome> {
     Icons.movie_rounded,
     Icons.video_library_rounded,
     Icons.search_rounded,
-    Icons.star_rounded
+    Icons.star_rounded,
+    Icons.settings_rounded
   ];
   static const _names = [
     'Ana ekran',
@@ -849,7 +978,8 @@ class _TvHomeState extends State<TvHome> {
     'Filmler',
     'Diziler',
     'Ara',
-    'Favoriler'
+    'Favoriler',
+    'Ayarlar'
   ];
 
   Widget _page() {
@@ -866,6 +996,8 @@ class _TvHomeState extends State<TvHome> {
         return TvSearch(d, key: const ValueKey(5));
       case 6:
         return TvFav(d.x, key: const ValueKey(6));
+      case 7:
+        return const TvSettings(key: ValueKey(7));
       default:
         return TvHomePage(d, key: const ValueKey(0));
     }
@@ -883,15 +1015,19 @@ class _TvHomeState extends State<TvHome> {
               Padding(
                   padding: const EdgeInsets.only(left: 8, bottom: 26),
                   child: Row(children: [
+                    Image.asset('assets/logo.png',
+                        height: _s(context, 40),
+                        errorBuilder: (_, __, ___) => const SizedBox()),
+                    SizedBox(width: _s(context, 8)),
                     Text('Emre',
                         style: TextStyle(
                             color: Colors.white,
-                            fontSize: _s(context, 32),
+                            fontSize: _s(context, 28),
                             fontWeight: FontWeight.w800)),
                     Text('TV',
                         style: TextStyle(
                             color: _red,
-                            fontSize: _s(context, 32),
+                            fontSize: _s(context, 28),
                             fontWeight: FontWeight.w800)),
                   ])),
               for (var i = 0; i < _names.length; i++)

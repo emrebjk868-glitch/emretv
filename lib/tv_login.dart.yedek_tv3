@@ -1,0 +1,141 @@
+part of 'main_tv.dart';
+
+// TV giris ekrani: tik/OK sonraki alana gecer, yukari/asagi ok alanlar arasi gezer
+class TvLogin extends StatefulWidget {
+  const TvLogin({super.key});
+  @override
+  State<TvLogin> createState() => _TvLoginState();
+}
+
+class _TvLoginState extends State<TvLogin> {
+  final s = TextEditingController(),
+      u = TextEditingController(),
+      p = TextEditingController();
+  bool busy = false;
+
+  late final List<FocusNode> nodes = [_node(0), _node(1), _node(2)];
+
+  @override
+  void initState() {
+    super.initState();
+    _prefill();
+  }
+
+  Future<void> _prefill() async {
+    final acc = await Store.account();
+    if (!mounted || acc == null) return;
+    if (s.text.isEmpty) s.text = acc.server;
+    if (u.text.isEmpty) u.text = acc.user;
+    if (p.text.isEmpty) p.text = acc.pass;
+  }
+
+  // Yukari/asagi ok tuslari alanlar arasinda odak tasir
+  FocusNode _node(int i) => FocusNode(onKeyEvent: (n, e) {
+        if (e is! KeyDownEvent) return KeyEventResult.ignored;
+        if (e.logicalKey == LogicalKeyboardKey.arrowDown && i < 2) {
+          nodes[i + 1].requestFocus();
+          return KeyEventResult.handled;
+        }
+        if (e.logicalKey == LogicalKeyboardKey.arrowUp && i > 0) {
+          nodes[i - 1].requestFocus();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      });
+
+  @override
+  void dispose() {
+    s.dispose();
+    u.dispose();
+    p.dispose();
+    for (final n in nodes) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final x = Xtream(s.text, u.text.trim(), p.text.trim());
+      await x.login();
+      await Store.save(x);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+          context, MaterialPageRoute(builder: (_) => TvHome(x)), (r) => false);
+    } catch (e) {
+      if (!mounted) return;
+      final m = '$e'.contains('hatalı')
+          ? 'Kullanıcı adı veya şifre hatalı'
+          : 'Bağlanılamadı. Linki ve interneti kontrol et.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget field(int i, TextEditingController c, String label,
+          {bool hide = false}) =>
+      Padding(
+          padding: EdgeInsets.only(bottom: _s(context, 16)),
+          child: TextField(
+              controller: c,
+              focusNode: nodes[i],
+              obscureText: hide,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction:
+                  i == 2 ? TextInputAction.done : TextInputAction.next,
+              // Klavyedeki tik: sonraki alana gec, son alanda giris yap
+              onEditingComplete: () {
+                if (i == 2) {
+                  submit();
+                } else {
+                  nodes[i + 1].requestFocus();
+                }
+              },
+              style: TextStyle(fontSize: _s(context, 22)),
+              decoration: InputDecoration(
+                  labelText: label, border: const OutlineInputBorder())));
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      body: Center(
+          child: SizedBox(
+              width: _s(context, 640),
+              child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('Emre',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: _s(context, 44),
+                          fontWeight: FontWeight.w800)),
+                  Text('TV',
+                      style: TextStyle(
+                          color: _red,
+                          fontSize: _s(context, 44),
+                          fontWeight: FontWeight.w800)),
+                ]),
+                SizedBox(height: _s(context, 28)),
+                field(0, s, 'Sunucu linki (http://...:port)'),
+                field(1, u, 'Kullanıcı adı'),
+                field(2, p, 'Şifre', hide: true),
+                SizedBox(height: _s(context, 8)),
+                TvTile(
+                    onTap: submit,
+                    builder: (c, f) => Container(
+                        width: double.infinity,
+                        alignment: Alignment.center,
+                        padding: EdgeInsets.symmetric(vertical: _s(c, 14)),
+                        decoration: BoxDecoration(
+                            color: f ? Colors.white : _red,
+                            borderRadius: BorderRadius.circular(12)),
+                        child: Text(busy ? 'Bağlanıyor...' : 'Giriş yap',
+                            style: TextStyle(
+                                color: f ? Colors.black : Colors.white,
+                                fontSize: _s(c, 20),
+                                fontWeight: FontWeight.w700)))),
+              ])))));
+}

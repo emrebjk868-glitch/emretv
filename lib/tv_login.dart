@@ -106,6 +106,10 @@ class _TvLoginState extends State<TvLogin> {
               width: _s(context, 640),
               child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Image.asset('assets/logo.png',
+                    height: _s(context, 90),
+                    errorBuilder: (_, __, ___) => const SizedBox()),
+                SizedBox(height: _s(context, 10)),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('Emre',
                       style: TextStyle(

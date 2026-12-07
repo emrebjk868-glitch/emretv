@@ -175,6 +175,15 @@ class _PlayerState extends State<PlayerScreen> {
     if (e is! KeyDownEvent) return false;
     final k = e.logicalKey, r = LogicalKeyboardKey.arrowRight;
     if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) {
+      if (nextIn != null) {
+        goNext();
+        return true;
+      }
+      if (!live && introShow) {
+        skipIntro();
+        setState(() => introShow = false);
+        return true;
+      }
       player.playOrPause();
       return true;
     }
@@ -359,7 +368,7 @@ class _PlayerState extends State<PlayerScreen> {
     if (closed) return;
     if (!live && saved <= 10) {
       setState(() => introShow = true);
-      introTimer = Timer(const Duration(seconds: 5), () {
+      introTimer = Timer(const Duration(seconds: 8), () {
         if (mounted) setState(() => introShow = false);
       });
     }
@@ -544,7 +553,7 @@ class _PlayerState extends State<PlayerScreen> {
                         setState(() => introShow = false);
                       },
                       icon: const Icon(Icons.skip_next),
-                      label: const Text('İntroyu atla'))),
+                      label: const Text('İntroyu atla (OK)'))),
             if (nextIn != null)
               Positioned(
                   right: 16,
@@ -556,7 +565,7 @@ class _PlayerState extends State<PlayerScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.white24)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('Sonraki bölüm $nextIn sn'),
+                        Text('Sonraki bölüm $nextIn sn  (OK: şimdi geç)'),
                         const SizedBox(width: 10),
                         FilledButton(
                             onPressed: goNext, child: const Text('Şimdi')),

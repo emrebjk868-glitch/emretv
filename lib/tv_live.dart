@@ -15,6 +15,8 @@ class _TvLiveState extends State<TvLive> {
     Category('__rec', 'Son izlenenler')
   ];
   Category? cat;
+  List<Category> allReal = [];
+  bool edit = false;
   Future<List<Item>>? chans;
   List<Item> list = [];
   Item? sel, playing;
@@ -31,6 +33,7 @@ class _TvLiveState extends State<TvLive> {
     _load();
     widget.d.cats(Kind.live).then((l) {
       if (!mounted) return;
+      allReal = l;
       final hid = Store.hidden(Kind.live);
       final real = l.where((c) => !hid.contains(c.id)).toList();
       setState(() {
@@ -51,6 +54,58 @@ class _TvLiveState extends State<TvLive> {
     _pl?.dispose();
     super.dispose();
   }
+
+  List<Category> get shownCats => edit
+      ? [...cats.where((c) => c.id.startsWith('__')), ...allReal]
+      : cats;
+
+  Future<void> _toggleEdit() async {
+    if (!edit && !await askPin(context)) return;
+    if (!mounted) return;
+    setState(() {
+      edit = !edit;
+      if (!edit) {
+        final hid = Store.hidden(Kind.live);
+        cats = [
+          ...cats.where((c) => c.id.startsWith('__')),
+          ...allReal.where((c) => !hid.contains(c.id))
+        ];
+        if (cat != null && !cats.any((c) => c.id == cat!.id)) {
+          cat = cats.first;
+          _load();
+        }
+      }
+    });
+  }
+
+  Future<void> _hideToggle(Category k) async {
+    if (k.id.startsWith('__')) return;
+    final h = Store.hidden(Kind.live).contains(k.id);
+    await Store.setHidden(Kind.live, k.id, !h);
+    if (mounted) setState(() {});
+  }
+
+  Widget _editTile(BuildContext c) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TvTile(
+          scale: 1.03,
+          onTap: _toggleEdit,
+          builder: (c, f) => Container(
+              padding:
+                  EdgeInsets.symmetric(horizontal: 14, vertical: _s(c, 12)),
+              decoration: BoxDecoration(
+                  color: f ? Colors.white : const Color(0x33E53935),
+                  borderRadius: BorderRadius.circular(10)),
+              child: Row(children: [
+                Icon(edit ? Icons.check_rounded : Icons.tune_rounded,
+                    size: _s(c, 18),
+                    color: f ? Colors.black : Colors.white70),
+                const SizedBox(width: 8),
+                Text(edit ? 'Bitti' : 'Düzenle',
+                    style: TextStyle(
+                        color: f ? Colors.black : Colors.white,
+                        fontSize: _s(c, 15))),
+              ]))));
 
   void _load() {
     final c = cat!;
@@ -225,16 +280,25 @@ class _TvLiveState extends State<TvLive> {
         SizedBox(
             width: _s(context, 210),
             child: ListView.builder(
-                itemCount: cats.length,
+                itemCount: shownCats.length + 1,
                 itemBuilder: (c, i) {
-                  final k = cats[i];
+                  if (i == shownCats.length) return _editTile(c);
+                  final k = shownCats[i];
                   final on = cat?.id == k.id;
                   return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TvTile(
                           scale: 1.03,
-                          onTap: () => _pick(k, now: true),
-                          onFocus: () => _pick(k),
+                          onTap: () {
+                            if (edit) {
+                              _hideToggle(k);
+                            } else {
+                              _pick(k, now: true);
+                            }
+                          },
+                          onFocus: () {
+                            if (!edit) _pick(k);
+                          },
                           builder: (c, f) => Container(
                               padding: EdgeInsets.symmetric(
                                   horizontal: 14, vertical: _s(c, 12)),
@@ -249,7 +313,13 @@ class _TvLiveState extends State<TvLive> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      color: f ? Colors.black : Colors.white,
+                                      color: f
+                                          ? Colors.black
+                                          : (edit &&
+                                                  Store.hidden(Kind.live)
+                                                      .contains(k.id))
+                                              ? Colors.white38
+                                              : Colors.white,
                                       fontSize: _s(c, 15),
                                       fontWeight: on
                                           ? FontWeight.w700
