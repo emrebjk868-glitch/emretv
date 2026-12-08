@@ -663,7 +663,7 @@ class FancyNav extends StatelessWidget {
   Widget _cell(int i, double t) {
     // Yeni: seçili değilken altın sarısı (dikkat çeker), seçiliyken koyu
     final on = Color(_soft[i]);
-    final off = const Color(0xFFF2F2F5);
+    
     return Focus(
       onKeyEvent: (n, e) {
         if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.select) { onTap(i); return KeyEventResult.handled; }
@@ -671,6 +671,7 @@ class FancyNav extends StatelessWidget {
       },
       child: Builder(builder: (ctx) {
         final f = Focus.of(ctx).hasFocus;
+      final off = Theme.of(ctx).colorScheme.onSurfaceVariant;
         return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onTap(i),
