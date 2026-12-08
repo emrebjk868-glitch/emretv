@@ -73,3 +73,10 @@ if os.environ.get('TV')=='1':
     c='android.intent.category.LAUNCHER"/>'
     s=s.replace(c,c+'<category android:name="android.intent.category.LEANBACK_LAUNCHER"/>',1)
     m.write_text(s)
+
+g=pathlib.Path('android/app/build.gradle')
+s=g.read_text()
+if 'tools/debug.keystore' not in s:
+    s=s.replace('buildTypes {','signingConfigs {\n        debug {\n            storeFile file("../../tools/debug.keystore")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\n    buildTypes {',1)
+    assert 'tools/debug.keystore' in s, 'imza ayari eklenemedi'
+    g.write_text(s)
