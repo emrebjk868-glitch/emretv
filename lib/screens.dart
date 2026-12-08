@@ -662,7 +662,7 @@ class FancyNav extends StatelessWidget {
   Widget _cell(int i, double t) {
     // Yeni: seçili değilken altın sarısı (dikkat çeker), seçiliyken koyu
     final on = Color(_soft[i]);
-    final off = on.withOpacity(0.72);
+    final off = const Color(0xFF8E8E93);
     return Focus(
       onKeyEvent: (n, e) {
         if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.select) { onTap(i); return KeyEventResult.handled; }
@@ -685,7 +685,7 @@ class FancyNav extends StatelessWidget {
                 child: Icon(items[i].$1,
                     size: 24,
                     color: Color.lerp(off, on, t),
-                    shadows: i == 0 && t < 1
+                    shadows: false
                         ? const [Shadow(color: Color(0x66D79A5B), blurRadius: 8)]
                         : null)),
             const SizedBox(height: 3),
