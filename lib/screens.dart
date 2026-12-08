@@ -1,3 +1,4 @@
+import 'skeleton.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -375,7 +376,7 @@ class _LoaderState<T> extends State<Loader<T>> {
       future: f,
       builder: (c, s) {
         if (s.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const SkeletonGrid();
         }
         if (s.hasError) {
           return Center(

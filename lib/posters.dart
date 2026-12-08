@@ -1,3 +1,4 @@
+import 'skeleton.dart';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -47,8 +48,7 @@ class Poster extends StatelessWidget {
                               borderRadius: BorderRadius.circular(15),
                               child: Stack(fit: StackFit.expand, children: [
                                 item.icon.isEmpty
-                                    ? _PosterFallback(
-                                        title: item.title, fallback: empty)
+                                    ? _TmdbFill(title: item.title, fallback: empty)
                                     : _RetryPosterImage(
                                         url: item.icon,
                                         title: item.title,
@@ -73,6 +73,18 @@ class Poster extends StatelessWidget {
                                 Positioned.fill(
                                     child: IgnorePointer(
                                         child: Extras.overlay(item))),
+                if (Store.position(item) > 10 && Store.duration(item) > 0)
+                  Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: LinearProgressIndicator(
+                          value: (Store.position(item) / Store.duration(item))
+                              .clamp(0.0, 1.0)
+                              .toDouble(),
+                          minHeight: 4,
+                          backgroundColor: Colors.black54,
+                          color: const Color(0xFFE53935))),
                               ])))),
                   const SizedBox(height: 4),
                   Text(item.title,
@@ -654,7 +666,7 @@ class _DetailState extends State<DetailScreen> {
                           return const Padding(
                               padding: EdgeInsets.only(top: 24),
                               child:
-                                  Center(child: CircularProgressIndicator()));
+                                  SkeletonGrid());
                         }
                         return Container(
                             margin: const EdgeInsets.only(top: 16),
@@ -755,7 +767,7 @@ class _DetailState extends State<DetailScreen> {
                 builder: (_, s) {
                   if (s.hasError) return const Text('Bölümler yüklenemedi');
                   if (!s.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const SkeletonGrid();
                   }
                   return Column(children: [
                     for (final season in s.data!.entries)
@@ -805,7 +817,7 @@ class _GlobalSearchState extends State<IptvSearchScreen> {
           builder: (_, s) {
             if (s.hasError) return const Center(child: Text('Yüklenemedi'));
             if (!s.hasData) {
-              return const Center(child: CircularProgressIndicator());
+              return const SkeletonGrid();
             }
             if (q.length < 2) {
               return const Center(child: Text('En az 2 harf yaz'));
@@ -838,11 +850,11 @@ class _RetryPosterImageState extends State<_RetryPosterImage> {
   int _attempt = 0; bool _failed = false;
   @override void didUpdateWidget(covariant _RetryPosterImage oldWidget) { super.didUpdateWidget(oldWidget); if (oldWidget.url != widget.url) { _attempt = 0; _failed = false; } }
   @override Widget build(BuildContext context) {
-    if (_failed) return _PosterFallback(title: widget.title, fallback: widget.fallback);
+    if (_failed) return _TmdbFill(title: widget.title, fallback: widget.fallback);
     return Image.network(widget.url, key: ValueKey("${widget.url}#$_attempt"), fit: BoxFit.cover, cacheWidth: 360, loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(), errorBuilder: (_, __, ___) {
       if (_attempt < 1) { WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() => _attempt += 1); }); return widget.fallback; }
       WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() => _failed = true); });
-      return _PosterFallback(title: widget.title, fallback: widget.fallback);
+      return _TmdbFill(title: widget.title, fallback: widget.fallback);
     });
   }
 }
@@ -852,5 +864,74 @@ class _PosterFallback extends StatelessWidget {
   @override Widget build(BuildContext context) {
     if (title.trim().isEmpty) return fallback;
     return Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A1218), Color(0xFF14090B)])), padding: const EdgeInsets.all(10), alignment: Alignment.center, child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.movie_outlined, color: Colors.white38, size: 36), const SizedBox(height: 8), Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12))]));
+  }
+}
+
+
+final Map<String, Future<String>> _tmdbPosterCache = {};
+
+Future<String> _tmdbPosterFor(String title) {
+  return _tmdbPosterCache.putIfAbsent(title, () async {
+    try {
+      final k = await Store.tmdbKey();
+      if (k == null || k.isEmpty) return '';
+      final year = RegExp(r'\((\d{4})\)').firstMatch(title)?.group(1);
+      var q = title.replaceAll(RegExp(r'\(.*?\)|\[.*?\]'), ' ');
+      q = q.replaceAll(RegExp(r'^\s*[A-Za-z]{2,3}\s*[:\-]\s+'), '');
+      q = q.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (q.length < 2) return '';
+      final r = (await Tmdb(k).search(q))
+          .where((t) => t.posterUrl.isNotEmpty)
+          .toList();
+      if (r.isEmpty) return '';
+      if (year != null) {
+        for (final t in r) {
+          if (t.year == year) return t.posterUrl;
+        }
+      }
+      return r.first.posterUrl;
+    } catch (_) {
+      return '';
+    }
+  });
+}
+
+class _TmdbFill extends StatefulWidget {
+  final String title;
+  final Widget fallback;
+  const _TmdbFill({required this.title, required this.fallback});
+  @override
+  State<_TmdbFill> createState() => _TmdbFillState();
+}
+
+class _TmdbFillState extends State<_TmdbFill> {
+  String _url = '';
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TmdbFill o) {
+    super.didUpdateWidget(o);
+    if (o.title != widget.title) {
+      _url = '';
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final t = widget.title;
+    final u = await _tmdbPosterFor(t);
+    if (mounted && t == widget.title && u.isNotEmpty) setState(() => _url = u);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fb = _PosterFallback(title: widget.title, fallback: widget.fallback);
+    if (_url.isEmpty) return fb;
+    return Image.network(_url,
+        fit: BoxFit.cover, cacheWidth: 360, errorBuilder: (_, __, ___) => fb);
   }
 }

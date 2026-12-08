@@ -414,7 +414,7 @@ class _PlayerState extends State<PlayerScreen> {
     final total = player.state.duration.inSeconds;
     if (!ready || live || p <= 0) return;
     Extras.setDuration(widget.item, total);
-    Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p);
+    Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p, total);
   }
 
   Future<void> loadSubtitle() async {
