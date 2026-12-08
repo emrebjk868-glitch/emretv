@@ -53,7 +53,14 @@ void _openTvItem(BuildContext context, Xtream x, Item item) {
 
 
 
-const _bg = Color(0xFF0B0B0F);
+const _bg = Color(0xFF0E0506);
+const _glow = Color(0xFFFF4D4D);
+const _tvBgDeco = BoxDecoration(
+    gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF3A0A10), Color(0xFF14070A), Color(0xFF050203)],
+        stops: [0.0, 0.5, 1.0]));
 const _red = Color(0xFFE53935);
 
 // TV ekran olcegi: 1280 genislige gore
@@ -128,6 +135,7 @@ class _TvAppState extends State<TvApp> {
           colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFFD32F2F), brightness: Brightness.dark),
           scaffoldBackgroundColor: _bg,
+          pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: _TvFade()}),
           focusColor: const Color(0x55E50914),
           filledButtonTheme: FilledButtonThemeData(style: tvFocusStyle),
           outlinedButtonTheme: OutlinedButtonThemeData(style: tvFocusStyle),
@@ -258,7 +266,7 @@ class _TvTileState extends State<TvTile> {
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
                 duration: const Duration(milliseconds: 130),
-                child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? Colors.white : Colors.transparent, width: f ? 3 : 0)), child: widget.builder(context, f)))),
+                child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? _glow : Colors.transparent, width: f ? 2.5 : 0), boxShadow: f ? const [BoxShadow(color: Color(0x99E53935), blurRadius: 20, spreadRadius: 1)] : null), child: widget.builder(context, f)))),
       );
 }
 
@@ -285,17 +293,7 @@ class TvPoster extends StatelessWidget {
                         child: Container(
                             decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                    color:
-                                        f ? Colors.white : Colors.transparent,
-                                    width: 3),
-                                boxShadow: f
-                                    ? const [
-                                        BoxShadow(
-                                            color: Color(0x99E53935),
-                                            blurRadius: 24)
-                                      ]
-                                    : null),
+                                border: Border.all(color: Colors.transparent, width: 3)),
                             child: ClipRRect(
                                 borderRadius: BorderRadius.circular(9),
                                 child: Stack(fit: StackFit.expand, children: [
@@ -369,19 +367,19 @@ class TvRow extends StatelessWidget {
                         padding: EdgeInsets.symmetric(
                             horizontal: _s(c, 14), vertical: _s(c, 5)),
                         decoration: BoxDecoration(
-                            color: f ? Colors.white : const Color(0xFF1E1E28),
+                            color: f ? _red : const Color(0xFF1E1E28),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                                color: f ? Colors.white : Colors.white24)),
+                                color: f ? _red : Colors.white24)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Text('Tümü',
                               style: TextStyle(
-                                  color: f ? Colors.black : Colors.white,
+                                  color: f ? Colors.white : Colors.white,
                                   fontSize: _s(c, 14),
                                   fontWeight: FontWeight.w700)),
                           Icon(Icons.chevron_right_rounded,
                               size: _s(c, 18),
-                              color: f ? Colors.black : Colors.white),
+                              color: f ? Colors.white : Colors.white),
                         ]))),
               ],
             ])),
@@ -509,12 +507,12 @@ class _TvHeroState extends State<TvHero> {
                         builder: (c, f) => Container(
                           padding: EdgeInsets.symmetric(horizontal: _s(c, 22), vertical: _s(c, 11)),
                           decoration: BoxDecoration(
-                            color: f ? Colors.white : const Color(0xFFE53935),
+                            color: f ? _red : const Color(0xFFE53935),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: f ? Colors.white : Colors.transparent, width: 3.5),
+                            border: Border.all(color: f ? _red : Colors.transparent, width: 3.5),
                           ),
                           child: Text('▶ İncele / İzle',
-                              style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 15), fontWeight: FontWeight.w700)),
+                              style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 15), fontWeight: FontWeight.w700)),
                         ),
                       ),
                       if (widget.items.length > 1) ...[
@@ -524,12 +522,12 @@ class _TvHeroState extends State<TvHero> {
                           builder: (c, f) => Container(
                             padding: EdgeInsets.symmetric(horizontal: _s(c, 14), vertical: _s(c, 11)),
                             decoration: BoxDecoration(
-                              color: f ? Colors.white : Colors.white12,
+                              color: f ? _red : Colors.white12,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: f ? Colors.white : Colors.white30, width: f ? 3.5 : 1),
+                              border: Border.all(color: f ? _red : Colors.white30, width: f ? 3.5 : 1),
                             ),
                             child: Text('◀ Önceki',
-                                style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
+                                style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
                           ),
                         ),
                         TvTile(
@@ -538,12 +536,12 @@ class _TvHeroState extends State<TvHero> {
                           builder: (c, f) => Container(
                             padding: EdgeInsets.symmetric(horizontal: _s(c, 14), vertical: _s(c, 11)),
                             decoration: BoxDecoration(
-                              color: f ? Colors.white : Colors.white12,
+                              color: f ? _red : Colors.white12,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: f ? Colors.white : Colors.white30, width: f ? 3.5 : 1),
+                              border: Border.all(color: f ? _red : Colors.white30, width: f ? 3.5 : 1),
                             ),
                             child: Text('Sonraki ▶',
-                                style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
+                                style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ],
@@ -631,17 +629,17 @@ class _TvHomePageState extends State<TvHomePage> {
                 builder: (c, f) => Container(
                   padding: EdgeInsets.symmetric(horizontal: _s(c, 16), vertical: _s(c, 8)),
                   decoration: BoxDecoration(
-                    color: f ? Colors.white : const Color(0xFF1E1E28),
+                    color: f ? _red : const Color(0xFF1E1E28),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: f ? Colors.white : Colors.white24),
+                    border: Border.all(color: f ? _red : Colors.white24),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.refresh_rounded, size: _s(c, 18), color: f ? Colors.black : Colors.white),
+                      Icon(Icons.refresh_rounded, size: _s(c, 18), color: f ? Colors.white : Colors.white),
                       const SizedBox(width: 6),
                       Text('Güncelle',
-                          style: TextStyle(color: f ? Colors.black : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w600)),
+                          style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -1026,8 +1024,26 @@ class _TvHomeState extends State<TvHome> {
     'Ayarlar'
   ];
 
-  Widget _page() {
-    switch (tab) {
+  final Map<int, Widget> _kept = {};
+  static const _keep = {0, 1, 2, 3, 4};
+
+  Widget _pages() {
+    if (!_keep.contains(tab)) return _page();
+    _kept[tab] = _pageAt(tab);
+    return Stack(children: [
+      for (final e in _kept.entries)
+        Offstage(
+            offstage: e.key != tab,
+            child: TickerMode(
+                enabled: e.key == tab,
+                child: ExcludeFocus(excluding: e.key != tab, child: e.value)))
+    ]);
+  }
+
+  Widget _page() => _pageAt(tab);
+
+  Widget _pageAt(int t) {
+    switch (t) {
       case 1:
         return DiscoverScreen(d.x, key: const ValueKey(1));
       case 2:
@@ -1050,10 +1066,10 @@ class _TvHomeState extends State<TvHome> {
   @override
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: _bg,
-      body: Row(children: [
+      body: Container(decoration: _tvBgDeco, child: Row(children: [
         Container(
             width: _s(context, 230),
-            color: const Color(0xFF101015),
+            color: const Color(0xCC0A0405),
             padding: EdgeInsets.fromLTRB(16, _s(context, 30), 16, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(
@@ -1088,7 +1104,7 @@ class _TvHomeState extends State<TvHome> {
                                 horizontal: 14, vertical: _s(c, 13)),
                             decoration: BoxDecoration(
                                 color: f
-                                    ? Colors.white
+                                    ? _red
                                     : tab == i
                                         ? const Color(0x33E53935)
                                         : Colors.transparent,
@@ -1097,20 +1113,29 @@ class _TvHomeState extends State<TvHome> {
                               Icon(_icons[i],
                                   size: _s(c, 24),
                                   color: f
-                                      ? Colors.black
+                                      ? Colors.white
                                       : tab == i
                                           ? _red
                                           : Colors.white70),
                               const SizedBox(width: 12),
                               Text(_names[i],
                                   style: TextStyle(
-                                      color: f ? Colors.black : Colors.white,
+                                      color: f ? Colors.white : Colors.white,
                                       fontSize: _s(c, 17),
                                       fontWeight: tab == i
                                           ? FontWeight.w700
                                           : FontWeight.w400)),
                             ])))),
             ])),
-        Expanded(child: FocusTraversalGroup(child: _page())),
-      ]));
+        Expanded(child: FocusTraversalGroup(child: _pages())),
+      ])));
+}
+
+
+class _TvFade extends PageTransitionsBuilder {
+  const _TvFade();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+          Animation<double> animation, Animation<double> secondary, Widget child) =>
+      FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child);
 }

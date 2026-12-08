@@ -1,0 +1,965 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'api.dart';
+import 'store.dart';
+import 'extras.dart';
+
+class PlayerScreen extends StatefulWidget {
+  final String url;
+  final Item item;
+  final List<Item> queue;
+  final String Function(Item)? urlOf;
+  const PlayerScreen(this.url, this.item,
+      {this.queue = const [], this.urlOf, super.key});
+  @override
+  State<PlayerScreen> createState() => _PlayerState();
+}
+
+class _PlayerState extends State<PlayerScreen> {
+  static bool _handoff = false;
+  double speed = 1.0;
+  bool introShow = false;
+  Timer? introTimer;
+  int? nextIn;
+  Timer? nextTimer;
+  StreamSubscription? doneSub;
+
+  Item? get nextItem {
+    final q = widget.queue;
+    final i = q.indexWhere((e) => e.key == widget.item.key);
+    return (i >= 0 && i + 1 < q.length && widget.urlOf != null)
+        ? q[i + 1]
+        : null;
+  }
+
+  void skipIntro() {
+    final d = player.state.duration;
+    var t = player.state.position + const Duration(seconds: 85);
+    if (d > Duration.zero && t > d) t = d;
+    player.seek(t);
+  }
+
+  void speedMenu() => showModalBottomSheet(
+      context: context,
+      builder: (c) => ListView(shrinkWrap: true, children: [
+            const ListTile(title: Text('Oynatma hızı')),
+            for (final v in [0.75, 1.0, 1.25, 1.5, 2.0])
+              ListTile(
+                  title: Text('${v}x'),
+                  trailing: v == speed ? const Icon(Icons.check) : null,
+                  onTap: () {
+                    Navigator.pop(c);
+                    player.setRate(v);
+                    setState(() => speed = v);
+                  }),
+          ]));
+
+  void onDone() {
+    if (live || closed || nextTimer != null) return;
+    if (nextItem == null) return;
+    setState(() => nextIn = 8);
+    nextTimer = Timer.periodic(const Duration(seconds: 6), (t) {
+      if (!mounted) return;
+      final n = (nextIn ?? 1) - 1;
+      if (n <= 0) {
+        goNext();
+      } else {
+        setState(() => nextIn = n);
+      }
+    });
+  }
+
+  void cancelNext() {
+    nextTimer?.cancel();
+    nextTimer = null;
+    setState(() => nextIn = null);
+  }
+
+  void goNext() {
+    final n = nextItem;
+    nextTimer?.cancel();
+    nextTimer = null;
+    if (n == null || !mounted) return;
+    Store.setPosition(widget.item, 0);
+    _handoff = true;
+    Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PlayerScreen(widget.urlOf!(n), n,
+                queue: widget.queue, urlOf: widget.urlOf)));
+  }
+
+  void _resetHudTimer() {
+    _hudHideTimer?.cancel();
+    if (!_showControls && mounted) {
+      setState(() { _showControls = true; _showControls = true; });
+    }
+    _hudHideTimer = Timer(const Duration(seconds: 8), () {
+      if (!mounted) return;
+      if (player.state.playing && _showControls) {
+        setState(() { _showControls = false; _showControls = false; });
+      }
+    });
+  }
+
+  void _beginSeekRepeat(int stepSec) {
+    _resetHudTimer();
+    _seekHoldTimer?.cancel();
+    _seekHoldTimer = Timer.periodic(const Duration(milliseconds: 680), (_) {
+      if (!mounted) return;
+      final pos = player.state.position;
+      final dur = player.state.duration;
+      var next = pos + Duration(seconds: stepSec);
+      if (next < Duration.zero) next = Duration.zero;
+      if (dur > Duration.zero && next > dur) next = dur;
+      player.seek(next);
+    });
+  }
+
+  void _endSeekRepeat() {
+    _seekHoldTimer?.cancel();
+    _seekHoldTimer = null;
+  }
+
+  Timer? _hudHideTimer;
+  Timer? _seekHoldTimer;
+  bool _showControls = true;
+
+  String? _tapMsg;
+  bool _tapRight = true;
+  int _tapAcc = 0, _lastTapMs = 0;
+  Offset _lastTapPos = Offset.zero;
+  Timer? _tapMsgT;
+
+  // Cift dokunus: sol/sag yarida 10 sn geri/ileri (yalnizca mobil)
+  void _tapWatch(PointerDownEvent e) {
+    if (live) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final near = (e.position - _lastTapPos).distance < 80;
+    if (now - _lastTapMs < 320 && near) {
+      final w = MediaQuery.of(context).size.width;
+      final right = e.position.dx > w / 2;
+      final dur = player.state.duration;
+      var t = player.state.position + Duration(seconds: right ? 10 : -10);
+      if (t < Duration.zero) t = Duration.zero;
+      if (dur > Duration.zero && t > dur) t = dur;
+      player.seek(t);
+      if (_tapMsg == null || _tapRight != right) _tapAcc = 0;
+      _tapAcc += 10;
+      _tapMsgT?.cancel();
+      setState(() {
+        _tapRight = right;
+        _tapMsg = '${right ? '+' : '-'}$_tapAcc sn';
+      });
+      _tapMsgT = Timer(const Duration(milliseconds: 800), () {
+        if (mounted) setState(() => _tapMsg = null);
+      });
+      _lastTapMs = 0;
+    } else {
+      _lastTapMs = now;
+      _lastTapPos = e.position;
+    }
+  }
+
+  void _armHudAutoHide() {
+    _hudHideTimer?.cancel();
+    if (!_showControls && mounted) setState(() => _showControls = true);
+    _hudHideTimer = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      if (player.state.playing && _showControls) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _startHoldSeek(int secondsStep) {
+    _armHudAutoHide();
+    _seekHoldTimer?.cancel();
+    _seekHoldTimer = Timer.periodic(const Duration(milliseconds: 620), (_) {
+      if (!mounted) return;
+      final cur = player.state.position;
+      final dur = player.state.duration;
+      var target = cur + Duration(seconds: secondsStep);
+      if (target < Duration.zero) target = Duration.zero;
+      if (dur > Duration.zero && target > dur) target = dur;
+      player.seek(target);
+    });
+  }
+
+  void _stopHoldSeek() {
+    _seekHoldTimer?.cancel();
+    _seekHoldTimer = null;
+  }
+
+  final player = Player(
+      configuration: PlayerConfiguration(
+          bufferSize: UiX.tv ? 64 * 1024 * 1024 : 32 * 1024 * 1024));
+  late final controller = VideoController(
+    player,
+    configuration: const VideoControllerConfiguration(
+      enableHardwareAcceleration: true,
+    ),
+  );
+  StreamSubscription? sub, qualitySub;
+  Timer? qualityTimer, sleepTimer;
+  int _rep = 0;
+  int _seekAcc = 0;
+  Timer? _seekAccT;
+  void _tvSeek(int dir, int rep) {
+    if (live) return;
+    final step = rep < 3 ? 10 : rep < 8 ? 30 : rep < 16 ? 60 : 120;
+    final dur = player.state.duration;
+    var t = player.state.position + Duration(seconds: dir * step);
+    if (t < Duration.zero) t = Duration.zero;
+    if (dur > Duration.zero && t > dur) t = dur;
+    player.seek(t);
+    _seekAccT?.cancel();
+    setState(() {
+      _seekAcc = (_seekAcc == 0 || (_seekAcc > 0) != (dir > 0))
+          ? dir * step
+          : _seekAcc + dir * step;
+    });
+    _seekAccT = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _seekAcc = 0);
+    });
+    _armHudAutoHide();
+  }
+
+  late final bool Function(KeyEvent) _tvKey = (e) {
+    if (!UiX.tv || !mounted) return false;
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    if (e is KeyUpEvent) {
+      _rep = 0;
+      return false;
+    }
+    final k = e.logicalKey;
+    final isRep = e is KeyRepeatEvent;
+    if (isRep) {
+      _rep++;
+    } else {
+      _rep = 0;
+    }
+    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.mediaFastForward) {
+      _tvSeek(1, _rep);
+      return true;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.mediaRewind) {
+      _tvSeek(-1, _rep);
+      return true;
+    }
+    if (isRep) return true;
+    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.mediaPlayPause) {
+      if (nextIn != null) { goNext(); return true; }
+      if (!live && introShow) { skipIntro(); setState(() => introShow = false); return true; }
+      player.playOrPause();
+      _armHudAutoHide();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.mediaPlay) { player.play(); _armHudAutoHide(); return true; }
+    if (k == LogicalKeyboardKey.mediaPause) { player.pause(); _armHudAutoHide(); return true; }
+    if (k == LogicalKeyboardKey.mediaTrackNext && nextItem != null) { goNext(); return true; }
+    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.contextMenu ||
+        k == LogicalKeyboardKey.info) {
+      _armHudAutoHide();
+      _tvOptions();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.arrowDown) {
+      _armHudAutoHide();
+      return true;
+    }
+    return false;
+  };
+
+  void _tvOptions() {
+    showModalBottomSheet(
+        context: context,
+        backgroundColor: const Color(0xFF14141C),
+        builder: (c) => FocusScope(
+            autofocus: true,
+            child: ListView(shrinkWrap: true, children: [
+              ListTile(autofocus: true, leading: const Icon(Icons.speed), title: Text('Hız: ${speed}x'),
+                  onTap: () { Navigator.pop(c); speedMenu(); }),
+              ListTile(leading: const Icon(Icons.aspect_ratio), title: Text('Görüntü: ${fitNames[fit]}'),
+                  onTap: () { Navigator.pop(c); nextFit(); }),
+              ListTile(leading: const Icon(Icons.subtitles), title: const Text('Ses / Altyazı'),
+                  onTap: () { Navigator.pop(c); tracks(); }),
+              if (!live)
+                ListTile(leading: const Icon(Icons.skip_next), title: const Text('+85 sn atla'),
+                    onTap: () { Navigator.pop(c); skipIntro(); }),
+              ListTile(leading: const Icon(Icons.bedtime), title: const Text('Uyku zamanlayıcısı'),
+                  onTap: () { Navigator.pop(c); sleepMenu(); }),
+            ])));
+  }
+
+  String quality = '';
+  bool showQuality = false;
+  bool ready = false, closed = false;
+
+  static const fits = [BoxFit.contain, BoxFit.cover, BoxFit.fill];
+  static const fitNames = ['Sığdır', 'Kapla', 'Uzat'];
+  int fit = (Store.prefs.getInt('fit') ?? 1).clamp(0, 2).toInt();
+
+  bool get live => widget.item.kind == Kind.live;
+
+  void say(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(m), duration: const Duration(seconds: 6)));
+  }
+
+  void watchQuality() {
+    var shown = false;
+    qualitySub = player.stream.height.listen((h) {
+      if (shown || h == null || h <= 0 || !mounted) return;
+      shown = true;
+      setState(() {
+        quality = h >= 2100 ? '4K' : '${h}p';
+        showQuality = true;
+      });
+      qualityTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => showQuality = false);
+      });
+    });
+  }
+
+  Future<void> _tunePlayerQuality() async {
+    try {
+      final dynamic p = player.platform;
+      if (p != null) {
+        final props = live
+            ? const [
+                ['hwdec', 'mediacodec'],
+                ['profile', 'gpu-hq'],
+                ['scale', 'spline36'],
+                ['cscale', 'spline36'],
+                ['dscale', 'catmull_rom'],
+                ['deband', 'yes'],
+                ['interpolation', 'no'],
+                ['video-sync', 'audio'],
+                ['cache', 'yes'],
+                ['demuxer-max-bytes', '32MiB'],
+                ['demuxer-readahead-secs', '5'],
+              ]
+            : const [
+                ['hwdec', 'auto-safe'],
+                ['profile', 'gpu-hq'],
+                ['scale', 'spline36'],
+                ['cscale', 'spline36'],
+                ['dscale', 'catmull_rom'],
+                ['deband', 'yes'],
+                ['video-sync', 'display-resample'],
+                ['interpolation', 'no'],
+                ['cache', 'yes'],
+                ['demuxer-max-bytes', '96MiB'],
+                ['demuxer-readahead-secs', '20'],
+                ['network-timeout', '20'],
+              ];
+        for (final kv in props) {
+          try {
+            await p.setProperty(kv[0], kv[1]);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
+  void setSleep(int m) {
+    sleepTimer?.cancel();
+    if (m == 0) {
+      say('Uyku zamanlayıcısı kapalı');
+      return;
+    }
+    sleepTimer = Timer(Duration(minutes: m), () {
+      if (!mounted) return;
+      player.pause();
+      Navigator.pop(context);
+    });
+    say('$m dakika sonra kapanacak');
+  }
+
+  void sleepMenu() => showModalBottomSheet(
+      context: context,
+      builder: (c) => ListView(shrinkWrap: true, children: [
+            const ListTile(title: Text('Uyku zamanlayıcısı')),
+            for (final m in [15, 30, 60, 90])
+              ListTile(
+                  title: Text('$m dakika sonra kapat'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    setSleep(m);
+                  }),
+            ListTile(
+                title: const Text('Kapat'),
+                onTap: () {
+                  Navigator.pop(c);
+                  setSleep(0);
+                }),
+          ]));
+
+  void nextFit() {
+    setState(() => fit = (fit + 1) % fits.length);
+    Store.prefs.setInt('fit', fit);
+    say(fitNames[fit]);
+  }
+
+  void persist() {
+    final p = player.state.position.inSeconds;
+    final total = player.state.duration.inSeconds;
+    if (!ready || live || p <= 0) return;
+    Extras.setDuration(widget.item, total);
+    Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p);
+  }
+
+  Future<void> loadSubtitle() async {
+    final f = await openFile();
+    if (f == null || closed) return;
+    final bytes = await f.readAsBytes();
+    String text;
+    try {
+      text = utf8.decode(bytes);
+    } on FormatException {
+      text = latin1
+          .decode(bytes)
+          .replaceAll('ð', 'ğ')
+          .replaceAll('þ', 'ş')
+          .replaceAll('ý', 'ı')
+          .replaceAll('Ð', 'Ğ')
+          .replaceAll('Þ', 'Ş')
+          .replaceAll('Ý', 'İ');
+    }
+    await player.setSubtitleTrack(SubtitleTrack.data(text));
+    say('Altyazı yüklendi');
+  }
+
+  @override
+  void initState() {
+    _armHudAutoHide();
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight
+    ]);
+    HardwareKeyboard.instance.addHandler(_tvKey);
+    watchQuality();
+    start();
+  }
+
+  Future<void> start() async {
+    if (live) Store.setLastLive(widget.item);
+    final saved = live ? 0 : Store.position(widget.item);
+    await _tunePlayerQuality();
+    await player.open(Media(widget.url));
+    if (saved > 10) {
+      for (var i = 0; i < 100; i++) {
+        if (closed) return;
+        if (player.state.duration.inSeconds > saved &&
+            player.state.position > Duration.zero) break;
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+      if (closed || player.state.duration.inSeconds <= saved) return;
+      await player.seek(Duration(seconds: saved));
+      await Future.delayed(const Duration(seconds: 6));
+      if (closed) return;
+      if (player.state.position.inSeconds < saved - 30) {
+        await player.seek(Duration(seconds: saved));
+      }
+      say('Kaldığın yerden devam ediliyor');
+    }
+    if (closed) return;
+    if (!live && saved <= 10) {
+      setState(() => introShow = true);
+      introTimer = Timer(const Duration(seconds: 8), () {
+        if (mounted) setState(() => introShow = false);
+      });
+    }
+    ready = true;
+    if (!live) doneSub = player.stream.completed.listen((c) {
+      if (c) onDone();
+    });
+    if (!live) {
+      var last = 0;
+      sub = player.stream.position.listen((p) {
+        if ((p.inSeconds - last).abs() < 5) return;
+        last = p.inSeconds;
+        persist();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _hudHideTimer?.cancel();
+    _seekHoldTimer?.cancel();
+    _seekAccT?.cancel();
+    persist();
+    closed = true;
+    sub?.cancel();
+    qualitySub?.cancel();
+    qualityTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(_tvKey);
+    sleepTimer?.cancel();
+    player.dispose();
+    nextTimer?.cancel();
+    introTimer?.cancel();
+    doneSub?.cancel();
+    _tapMsgT?.cancel();
+    final h = _handoff;
+    _handoff = false;
+    if (!h) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations([]);
+    }
+    super.dispose();
+  }
+
+  void tracks() {
+    final t = player.state.tracks;
+    String label(String id, String? title, String? lang) =>
+        id == 'no' ? 'Kapalı' : id == 'auto' ? 'Otomatik' : title ?? lang ?? id;
+    showModalBottomSheet(
+        context: context,
+        builder: (c) => ListView(children: [
+              ListTile(
+                  leading: const Icon(Icons.folder_open),
+                  title: const Text('Telefondan altyazı dosyası yükle (.srt)'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    loadSubtitle();
+                  }),
+              if (t.subtitle.length <= 2)
+                const ListTile(subtitle: Text('Bu yayında gömülü altyazı yok')),
+              const ListTile(title: Text('SES')),
+              for (final a in t.audio)
+                ListTile(
+                    title: Text(label(a.id, a.title, a.language)),
+                    onTap: () {
+                      player.setAudioTrack(a);
+                      Navigator.pop(c);
+                    }),
+              const ListTile(title: Text('ALTYAZI')),
+              for (final s in t.subtitle)
+                ListTile(
+                    title: Text(label(s.id, s.title, s.language)),
+                    onTap: () {
+                      player.setSubtitleTrack(s);
+                      Navigator.pop(c);
+                    }),
+            ]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = MaterialVideoControlsThemeData(
+      displaySeekBar: true,
+      seekOnDoubleTap: !live && !UiX.mobile,
+      volumeGesture: true,
+      brightnessGesture: true,
+      seekGesture: !live,
+      topButtonBar: [
+        MaterialCustomButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(this.context)),
+        Expanded(
+            child: Text(widget.item.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white))),
+        MaterialCustomButton(
+            icon: const Icon(Icons.bedtime), onPressed: sleepMenu),
+        MaterialCustomButton(
+            icon: const Icon(Icons.speed), onPressed: speedMenu),
+        MaterialCustomButton(
+            icon: const Icon(Icons.aspect_ratio), onPressed: nextFit),
+        MaterialCustomButton(
+            icon: const Icon(Icons.subtitles), onPressed: tracks),
+      ],
+      bottomButtonBar: [
+        if (live)
+          const Text('● CANLI', style: TextStyle(color: Colors.redAccent))
+        else
+          const MaterialPositionIndicator(),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: MaterialVideoControlsTheme(
+        normal: bar,
+        fullscreen: bar,
+        child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (e) {
+              _armHudAutoHide();
+              if (UiX.mobile) _tapWatch(e);
+            },
+            child: Stack(
+          children: [
+            Positioned.fill(
+              child: Video(
+                key: ValueKey(fit),
+                controller: controller,
+                fit: fits[fit],
+                controls: UiX.tv ? NoVideoControls : AdaptiveVideoControls,
+              ),
+            ),
+            Positioned(
+              left: 16,
+              top: 64,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: showQuality ? 1 : 0,
+                  duration: const Duration(milliseconds: 300),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      quality,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+                child: IgnorePointer(
+                    ignoring: !_showControls,
+                    child: AnimatedOpacity(
+                        opacity: _showControls ? 1 : 0,
+                        duration: const Duration(milliseconds: 650),
+                        child: Stack(children: [
+                          if (UiX.tv)
+                            _TvBar(player: player, live: live, title: widget.item.name, seekAcc: _seekAcc)
+                          else
+                          _TvHudOverlay(
+                            player: player,
+                            live: live,
+                            onToggleFit: nextFit,
+                            onTracks: tracks,
+                            onSleep: sleepMenu,
+                            onSpeed: speedMenu,
+                            onSkip: skipIntro,
+                            speed: speed,
+                          ),
+                        ])))),
+            if (_tapMsg != null)
+              Positioned.fill(
+                  child: IgnorePointer(
+                      child: Align(
+                          alignment: _tapRight
+                              ? const Alignment(0.7, 0)
+                              : const Alignment(-0.7, 0),
+                          child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 10),
+                              decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(30)),
+                              child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                        _tapRight
+                                            ? Icons.fast_forward
+                                            : Icons.fast_rewind,
+                                        color: Colors.white),
+                                    const SizedBox(width: 6),
+                                    Text(_tapMsg!,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16)),
+                                  ]))))),
+            if (!live && introShow && nextIn == null)
+              Positioned(
+                  right: 20,
+                  bottom: _showControls ? 130 : 28,
+                  child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white.withOpacity(0.28),
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54)),
+                      onPressed: () {
+                        skipIntro();
+                        setState(() => introShow = false);
+                      },
+                      icon: const Icon(Icons.skip_next),
+                      label: const Text('İntroyu atla (OK)'))),
+            if (nextIn != null)
+              Positioned(
+                  right: 16,
+                  bottom: 110,
+                  child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white24)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Sonraki bölüm $nextIn sn  (OK: şimdi geç)'),
+                        const SizedBox(width: 10),
+                        FilledButton(
+                            onPressed: goNext, child: const Text('Şimdi')),
+                        TextButton(
+                            onPressed: cancelNext, child: const Text('İptal')),
+                      ]))),
+          ],
+        ),
+      )),
+    );
+  }
+}
+
+class _TvHudOverlay extends StatelessWidget {
+  final Player player;
+  final bool live;
+  final VoidCallback onToggleFit;
+  final VoidCallback onTracks;
+  final VoidCallback onSleep, onSpeed, onSkip;
+  final double speed;
+  const _TvHudOverlay({
+    required this.onSpeed,
+    required this.onSkip,
+    required this.speed,
+    required this.player,
+    required this.live,
+    required this.onToggleFit,
+    required this.onTracks,
+    required this.onSleep,
+  });
+
+  String _fmt(Duration d) {
+    final totalSec = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final h = totalSec ~/ 3600;
+    final m = (totalSec % 3600) ~/ 60;
+    final s = totalSec % 60;
+    if (h > 0) {
+      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: 14,
+      child: StreamBuilder<bool>(
+        stream: player.stream.playing,
+        initialData: player.state.playing,
+        builder: (context, playSnap) {
+          final playing = playSnap.data ?? player.state.playing;
+          return StreamBuilder<Duration>(
+            stream: player.stream.position,
+            initialData: player.state.position,
+            builder: (context, posSnap) {
+              final pos = posSnap.data ?? player.state.position;
+              return StreamBuilder<Duration>(
+                stream: player.stream.duration,
+                initialData: player.state.duration,
+                builder: (context, durSnap) {
+                  final dur = durSnap.data ?? player.state.duration;
+                  final maxMs = dur.inMilliseconds > 0
+                      ? dur.inMilliseconds.toDouble()
+                      : 1.0;
+                  final curMs = pos.inMilliseconds
+                      .clamp(
+                        0,
+                        dur.inMilliseconds > 0
+                            ? dur.inMilliseconds
+                            : pos.inMilliseconds,
+                      )
+                      .toDouble();
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.76),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!live)
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 4,
+                              activeTrackColor: const Color(0xFFE53935),
+                              inactiveTrackColor: Colors.white24,
+                              thumbColor: Colors.white,
+                              thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 7),
+                            ),
+                            child: Slider(
+                              value: curMs.clamp(0.0, maxMs),
+                              max: maxMs,
+                              onChanged: (v) => player
+                                  .seek(Duration(milliseconds: v.round())),
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            IconButton(
+                              tooltip: playing ? 'Duraklat' : 'Oynat',
+                              iconSize: 30,
+                              color: Colors.white,
+                              icon: Icon(playing
+                                  ? Icons.pause_circle_filled
+                                  : Icons.play_circle_filled),
+                              onPressed: () => player.playOrPause(),
+                            ),
+                            const SizedBox(width: 6),
+                            if (live)
+                              const Text('● CANLI',
+                                  style: TextStyle(
+                                      color: Colors.redAccent,
+                                      fontWeight: FontWeight.bold))
+                            else
+                              Text(
+                                '${_fmt(pos)} / ${_fmt(dur)}',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            const Spacer(),
+                            TextButton(
+                                onPressed: onSpeed,
+                                child: Text('${speed}x')),
+                            IconButton(
+                              tooltip: 'Uyku zamanlayıcısı',
+                              color: Colors.white70,
+                              icon: const Icon(Icons.bedtime),
+                              onPressed: onSleep,
+                            ),
+                            IconButton(
+                              tooltip: 'Görüntü oranı',
+                              color: Colors.white70,
+                              icon: const Icon(Icons.aspect_ratio),
+                              onPressed: onToggleFit,
+                            ),
+                            IconButton(
+                              tooltip: 'Ses ve altyazı',
+                              color: Colors.white70,
+                              icon: const Icon(Icons.subtitles),
+                              onPressed: onTracks,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+
+class _TvBar extends StatelessWidget {
+  final Player player;
+  final bool live;
+  final String title;
+  final int seekAcc;
+  const _TvBar({required this.player, required this.live, required this.title, required this.seekAcc});
+
+  String _f(Duration d) {
+    final t = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final h = t ~/ 3600, m = (t % 3600) ~/ 60, sec = t % 60;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width / 1280;
+    return IgnorePointer(
+      child: Container(
+        decoration: const BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xCC000000), Color(0x00000000), Color(0x00000000), Color(0xDD000000)],
+                stops: [0, 0.22, 0.6, 1])),
+        padding: EdgeInsets.fromLTRB(48 * w, 28 * w, 48 * w, 30 * w),
+        child: Column(children: [
+          Row(children: [
+            Expanded(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white, fontSize: 24 * w, fontWeight: FontWeight.w700))),
+            Text('▲ Seçenekler', style: TextStyle(color: Colors.white70, fontSize: 16 * w)),
+          ]),
+          const Spacer(),
+          if (seekAcc != 0)
+            Padding(
+                padding: EdgeInsets.only(bottom: 14 * w),
+                child: Text('${seekAcc > 0 ? '+' : ''}$seekAcc sn',
+                    style: TextStyle(color: Colors.white, fontSize: 34 * w, fontWeight: FontWeight.w800))),
+          if (live)
+            Row(children: [
+              Text('● CANLI', style: TextStyle(color: Colors.redAccent, fontSize: 20 * w, fontWeight: FontWeight.w700)),
+            ])
+          else
+            StreamBuilder<Duration>(
+                stream: player.stream.position,
+                initialData: player.state.position,
+                builder: (c, ps) {
+                  final pos = ps.data ?? Duration.zero;
+                  return StreamBuilder<Duration>(
+                      stream: player.stream.duration,
+                      initialData: player.state.duration,
+                      builder: (c, ds) {
+                        final dur = ds.data ?? Duration.zero;
+                        final v = dur.inMilliseconds > 0
+                            ? (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0)
+                            : 0.0;
+                        return Row(children: [
+                          StreamBuilder<bool>(
+                              stream: player.stream.playing,
+                              initialData: player.state.playing,
+                              builder: (c, pl) => Icon(
+                                  (pl.data ?? true) ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                  color: Colors.white, size: 40 * w)),
+                          SizedBox(width: 14 * w),
+                          Text(_f(pos), style: TextStyle(color: Colors.white, fontSize: 20 * w)),
+                          SizedBox(width: 14 * w),
+                          Expanded(
+                              child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: LinearProgressIndicator(
+                                      value: v,
+                                      minHeight: 10 * w,
+                                      backgroundColor: Colors.white24,
+                                      valueColor: const AlwaysStoppedAnimation(Color(0xFFE53935))))),
+                          SizedBox(width: 14 * w),
+                          Text(_f(dur), style: TextStyle(color: Colors.white70, fontSize: 20 * w)),
+                        ]);
+                      });
+                }),
+        ]),
+      ),
+    );
+  }
+}

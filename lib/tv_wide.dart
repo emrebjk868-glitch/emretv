@@ -74,7 +74,7 @@ class TvWideRow extends StatelessWidget {
                                                                 .play_circle_fill_rounded,
                                                             size: _s(c2, 46),
                                                             color: f
-                                                                ? Colors.white
+                                                                ? _red
                                                                 : Colors
                                                                     .white54)),
                                                     if (pr > 0)

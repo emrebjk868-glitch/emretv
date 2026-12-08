@@ -14,7 +14,7 @@ Widget _tvChip(BuildContext c, String name, VoidCallback onTap,
                   horizontal: _s(c, 18), vertical: _s(c, 8)),
               decoration: BoxDecoration(
                   color: f
-                      ? Colors.white
+                      ? _red
                       : on
                           ? _red
                           : const Color(0x14FFFFFF),
@@ -23,13 +23,13 @@ Widget _tvChip(BuildContext c, String name, VoidCallback onTap,
                 if (icon != null) ...[
                   Icon(icon,
                       size: _s(c, 18),
-                      color: f ? Colors.black : Colors.white70),
+                      color: f ? Colors.white : Colors.white70),
                   const SizedBox(width: 6),
                 ],
                 Text(name,
                     style: TextStyle(
                         color: f
-                            ? Colors.black
+                            ? Colors.white
                             : dim
                                 ? Colors.white38
                                 : Colors.white,
@@ -48,18 +48,18 @@ Widget _tvBtn(BuildContext c, String label, IconData icon, VoidCallback onTap,
               horizontal: _s(c, 20), vertical: _s(c, 12)),
           decoration: BoxDecoration(
               color: f
-                  ? Colors.white
+                  ? _red
                   : danger
                       ? const Color(0x55E53935)
                       : const Color(0x14FFFFFF),
               borderRadius: BorderRadius.circular(12)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon,
-                size: _s(c, 22), color: f ? Colors.black : Colors.white70),
+                size: _s(c, 22), color: f ? Colors.white : Colors.white70),
             const SizedBox(width: 10),
             Text(label,
                 style: TextStyle(
-                    color: f ? Colors.black : Colors.white,
+                    color: f ? Colors.white : Colors.white,
                     fontSize: _s(c, 16),
                     fontWeight: FontWeight.w600)),
           ])));
@@ -350,16 +350,16 @@ class _TvCatManageState extends State<TvCatManage> {
                                       builder: (c, f) => Container(
                                           padding: EdgeInsets.symmetric(horizontal: 16, vertical: _s(c, 12)),
                                           decoration: BoxDecoration(
-                                              color: f ? Colors.white : const Color(0xFF1E1E28),
+                                              color: f ? _red : const Color(0xFF1E1E28),
                                               borderRadius: BorderRadius.circular(10)),
                                           child: Row(children: [
                                             Expanded(
                                                 child: Text(k.name,
                                                     style: TextStyle(
-                                                        color: f ? Colors.black : (h ? Colors.white38 : Colors.white),
+                                                        color: f ? Colors.white : (h ? Colors.white38 : Colors.white),
                                                         fontSize: _s(c, 18)))),
                                             Icon(h ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                                                color: f ? Colors.black : (h ? Colors.white38 : Colors.greenAccent)),
+                                                color: f ? Colors.white : (h ? Colors.white38 : Colors.greenAccent)),
                                           ]))));
                             });
                       })),

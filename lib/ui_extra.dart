@@ -12,7 +12,7 @@ class SplashGate extends StatefulWidget {
 
 class _SplashGateState extends State<SplashGate>
     with SingleTickerProviderStateMixin {
-  static const int _total = 3400;
+  static const int _total = 4800;
   static const Color _red = Color(0xFFE50914);
   AnimationController? _c;
   bool _gone = false;
@@ -27,8 +27,12 @@ class _SplashGateState extends State<SplashGate>
     SplashGate.shown = true;
     _c = AnimationController(
         vsync: this, duration: const Duration(milliseconds: _total));
-    _c!.forward().whenComplete(() {
-      if (mounted) setState(() => _gone = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future.delayed(const Duration(milliseconds: 600));
+      if (!mounted) return;
+      _c!.forward().whenComplete(() {
+        if (mounted) setState(() => _gone = true);
+      });
     });
   }
 
@@ -47,14 +51,14 @@ class _SplashGateState extends State<SplashGate>
     final sz = MediaQuery.of(context).size;
     final fs = (sz.width * 0.16).clamp(48.0, 200.0).toDouble();
     final ms = _c!.value * _total;
-    final appear = _p(ms, 300, 900, Curves.easeOut);
-    final drift = 0.86 + 0.14 * _p(ms, 300, 1800, Curves.easeOut);
-    final sweep = _p(ms, 1200, 900, Curves.easeInOut);
-    final zoomT = _p(ms, 2300, 900, Curves.easeInCubic);
+    final appear = _p(ms, 300, 1100, Curves.easeOut);
+    final drift = 0.86 + 0.14 * _p(ms, 300, 2400, Curves.easeOut);
+    final sweep = _p(ms, 1600, 1100, Curves.easeInOut);
+    final zoomT = _p(ms, 3500, 900, Curves.easeInCubic);
     final zoom = 1.0 + 9.0 * zoomT;
-    final textOp = appear * (1.0 - _p(ms, 2700, 500));
-    final bgOp = 1.0 - _p(ms, 2700, 650);
-    final glow = 0.25 + 0.5 * _p(ms, 900, 1200, Curves.easeOut);
+    final textOp = appear * (1.0 - _p(ms, 4000, 600));
+    final bgOp = 1.0 - _p(ms, 4100, 650);
+    final glow = 0.25 + 0.5 * _p(ms, 900, 1600, Curves.easeOut);
     return IgnorePointer(
         ignoring: bgOp < 0.5,
         child: Opacity(
