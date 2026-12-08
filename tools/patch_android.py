@@ -73,3 +73,8 @@ if os.environ.get('TV')=='1':
     c='android.intent.category.LAUNCHER"/>'
     s=s.replace(c,c+'<category android:name="android.intent.category.LEANBACK_LAUNCHER"/>',1)
     m.write_text(s)
+    g2=g.read_text()
+    r='applicationId = "com.emre.emretv.tv"' if kts else 'applicationId "com.emre.emretv.tv"'
+    g2=re.sub(r'applicationId\s*=?\s*"[^"]*"',r,g2,1)
+    g.write_text(g2)
+    print('TV id:',g)
