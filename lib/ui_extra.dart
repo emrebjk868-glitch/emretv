@@ -27,7 +27,7 @@ class _SplashGateState extends State<SplashGate>
     }
     SplashGate.shown = true;
     _c = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: total));
+        vsync: this, animationBehavior: AnimationBehavior.preserve, duration: const Duration(milliseconds: total));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await Future.delayed(const Duration(milliseconds: 400));
       if (!mounted) return;
