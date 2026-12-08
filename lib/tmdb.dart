@@ -11,7 +11,7 @@ class TItem {
       [this.orig = '']);
   String get year => date.length >= 4 ? date.substring(0, 4) : '';
   String get posterUrl =>
-      poster.isEmpty ? '' : 'https://image.tmdb.org/t/p/w342$poster';
+      poster.isEmpty ? '' : 'https://image.tmdb.org/t/p/w500$poster';
 }
 
 class Tmdb {
@@ -62,6 +62,16 @@ class Tmdb {
       if (t == 'movie' || t == 'tv') out.add(_parse(e, t == 'tv'));
     }
     return out;
+  }
+
+  /// Genis arka plan gorseli (yoksa bos)
+  Future<String> backdropByTitle(String title) async {
+    final j = await _get('search/movie', {'query': title});
+    for (final e in (j['results'] as List)) {
+      final b = e['backdrop_path'];
+      if (b != null) return 'https://image.tmdb.org/t/p/w1280$b';
+    }
+    return '';
   }
 
   /// YouTube fragman linki (yoksa null)

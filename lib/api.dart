@@ -54,6 +54,10 @@ class Item {
           .join(' • ');
 }
 
+/// TMDB resim adresini istenen boyuta cevirir; diger adreslere dokunmaz.
+String hiRes(String url, [String size = 'w500']) => url.replaceFirstMapped(
+    RegExp(r'(image\.tmdb\.org/t/p/)[^/]+/'), (m) => '${m[1]}$size/');
+
 class Category {
   final String id, name;
   Category(this.id, this.name);

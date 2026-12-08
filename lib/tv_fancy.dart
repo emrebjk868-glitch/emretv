@@ -297,9 +297,10 @@ class _TvFxDetailState extends State<TvFxDetail> {
                   ? const ColoredBox(
                       color: Color(0xFF1A1C24),
                       child: Center(child: Icon(Icons.movie, size: 48)))
-                  : Image.network(i.icon,
+                  : Image.network(hiRes(i.icon, 'w780'),
                       fit: BoxFit.cover,
-                      cacheWidth: 600,
+                      cacheWidth: 780,
+                      filterQuality: FilterQuality.medium,
                       loadingBuilder: (c, ch, p) =>
                           p == null ? ch : const ShimmerBox(),
                       errorBuilder: (_, __, ___) => const ColoredBox(
