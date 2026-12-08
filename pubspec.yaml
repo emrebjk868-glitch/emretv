@@ -1,7 +1,7 @@
 name: emretv
 description: EmreTV IPTV
 publish_to: none
-version: 6.2.0+62
+version: 6.2.1+63
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -24,5 +24,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
-    - assets/splash_ok.png
-    - assets/splash_yazi.png

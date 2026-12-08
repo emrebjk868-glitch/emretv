@@ -8,16 +8,14 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'api.dart';
 import 'store.dart';
 import 'extras.dart';
-import 'title_logo.dart';
 
 class PlayerScreen extends StatefulWidget {
   final String url;
   final Item item;
   final List<Item> queue;
   final String Function(Item)? urlOf;
-  final String? seriesTitle;
   const PlayerScreen(this.url, this.item,
-      {this.queue = const [], this.urlOf, this.seriesTitle, super.key});
+      {this.queue = const [], this.urlOf, super.key});
   @override
   State<PlayerScreen> createState() => _PlayerState();
 }
@@ -93,7 +91,6 @@ class _PlayerState extends State<PlayerScreen> {
         context,
         MaterialPageRoute(
             builder: (_) => PlayerScreen(widget.urlOf!(n), n,
-            seriesTitle: widget.seriesTitle,
                 queue: widget.queue, urlOf: widget.urlOf)));
   }
 
@@ -131,7 +128,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   Timer? _hudHideTimer;
   Timer? _seekHoldTimer;
-  bool _showControls = false;
+  bool _showControls = true;
 
   String? _tapMsg;
   bool _tapRight = true;
@@ -171,11 +168,13 @@ class _PlayerState extends State<PlayerScreen> {
 
   void _armHudAutoHide() {
     _hudHideTimer?.cancel();
-    if (!_showControls && mounted) setState(() => _showControls = true);
-    _hudHideTimer = Timer(const Duration(seconds: 3), () {
+    if (!_showControls) {
+      setState(() { _showControls = true; _showControls = true; });
+    }
+    _hudHideTimer = Timer(const Duration(seconds: 8), () {
       if (!mounted) return;
-      if ((player.state.playing || player.state.position == Duration.zero) && _showControls) {
-        setState(() => _showControls = false);
+      if (player.state.playing) {
+        setState(() { _showControls = false; _showControls = false; });
       }
     });
   }
@@ -201,7 +200,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   final player = Player(
       configuration: PlayerConfiguration(
-          bufferSize: UiX.tv ? 64 * 1024 * 1024 : 32 * 1024 * 1024));
+          bufferSize: UiX.tv ? 128 * 1024 * 1024 : 32 * 1024 * 1024));
   late final controller = VideoController(
     player,
     configuration: const VideoControllerConfiguration(
@@ -210,97 +209,26 @@ class _PlayerState extends State<PlayerScreen> {
   );
   StreamSubscription? sub, qualitySub;
   Timer? qualityTimer, sleepTimer;
-  int _rep = 0;
-  int _seekAcc = 0;
-  Timer? _seekAccT;
-  void _tvSeek(int dir, int rep) {
-    if (live) return;
-    final step = rep < 3 ? 10 : rep < 8 ? 30 : rep < 16 ? 60 : 120;
-    final dur = player.state.duration;
-    var t = player.state.position + Duration(seconds: dir * step);
-    if (t < Duration.zero) t = Duration.zero;
-    if (dur > Duration.zero && t > dur) t = dur;
-    player.seek(t);
-    _seekAccT?.cancel();
-    setState(() {
-      _seekAcc = (_seekAcc == 0 || (_seekAcc > 0) != (dir > 0))
-          ? dir * step
-          : _seekAcc + dir * step;
-    });
-    _seekAccT = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _seekAcc = 0);
-    });
-    _armHudAutoHide();
-  }
-
   late final bool Function(KeyEvent) _tvKey = (e) {
-    if (!UiX.tv || !mounted) return false;
-    if (ModalRoute.of(context)?.isCurrent != true) return false;
-    if (e is KeyUpEvent) {
-      _rep = 0;
-      return false;
-    }
-    final k = e.logicalKey;
-    final isRep = e is KeyRepeatEvent;
-    if (isRep) {
-      _rep++;
-    } else {
-      _rep = 0;
-    }
-    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.mediaFastForward) {
-      _tvSeek(1, _rep);
-      return true;
-    }
-    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.mediaRewind) {
-      _tvSeek(-1, _rep);
-      return true;
-    }
-    if (isRep) return true;
-    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter ||
-        k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.mediaPlayPause) {
-      if (nextIn != null) { goNext(); return true; }
-      if (!live && introShow) { skipIntro(); setState(() => introShow = false); return true; }
+    if (e is! KeyDownEvent) return false;
+    final k = e.logicalKey, r = LogicalKeyboardKey.arrowRight;
+    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) {
+      if (nextIn != null) {
+        goNext();
+        return true;
+      }
+      if (!live && introShow) {
+        skipIntro();
+        setState(() => introShow = false);
+        return true;
+      }
       player.playOrPause();
-      _armHudAutoHide();
       return true;
     }
-    if (k == LogicalKeyboardKey.mediaPlay) { player.play(); _armHudAutoHide(); return true; }
-    if (k == LogicalKeyboardKey.mediaPause) { player.pause(); _armHudAutoHide(); return true; }
-    if (k == LogicalKeyboardKey.mediaTrackNext && nextItem != null) { goNext(); return true; }
-    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.contextMenu ||
-        k == LogicalKeyboardKey.info) {
-      _armHudAutoHide();
-      _tvOptions();
-      return true;
-    }
-    if (k == LogicalKeyboardKey.arrowDown) {
-      _armHudAutoHide();
-      return true;
-    }
-    return false;
+    if (k != r && k != LogicalKeyboardKey.arrowLeft) return false;
+    player.seek(player.state.position + Duration(seconds: k == r ? 10 : -10));
+    return true;
   };
-
-  void _tvOptions() {
-    showModalBottomSheet(
-        context: context,
-        backgroundColor: const Color(0xFF14141C),
-        builder: (c) => FocusScope(
-            autofocus: true,
-            child: ListView(shrinkWrap: true, children: [
-              ListTile(autofocus: true, leading: const Icon(Icons.speed), title: Text('Hız: ${speed}x'),
-                  onTap: () { Navigator.pop(c); speedMenu(); }),
-              ListTile(leading: const Icon(Icons.aspect_ratio), title: Text('Görüntü: ${fitNames[fit]}'),
-                  onTap: () { Navigator.pop(c); nextFit(); }),
-              ListTile(leading: const Icon(Icons.subtitles), title: const Text('Ses / Altyazı'),
-                  onTap: () { Navigator.pop(c); tracks(); }),
-              if (!live)
-                ListTile(leading: const Icon(Icons.skip_next), title: const Text('+85 sn atla'),
-                    onTap: () { Navigator.pop(c); skipIntro(); }),
-              ListTile(leading: const Icon(Icons.bedtime), title: const Text('Uyku zamanlayıcısı'),
-                  onTap: () { Navigator.pop(c); sleepMenu(); }),
-            ])));
-  }
-
   String quality = '';
   bool showQuality = false;
   bool ready = false, closed = false;
@@ -339,14 +267,27 @@ class _PlayerState extends State<PlayerScreen> {
         final props = UiX.tv
             ? const [
                 ['hwdec', 'mediacodec,mediacodec-copy'],
-                ['profile', 'fast'],
-                ['deband', 'no'],
-                ['video-sync', 'audio'],
+                ['profile', 'gpu-hq'],
+                ['scale', 'spline36'],
+                ['cscale', 'spline36'],
+                ['dscale', 'catmull_rom'],
+                ['deband', 'yes'],
+                ['dither-depth', 'no'],
                 ['interpolation', 'no'],
+                ['video-sync', 'audio'],
+                ['framedrop', 'vo'],
+                ['vd-lavc-skiploopfilter', 'nonref'],
+                ['vd-lavc-fast', 'yes'],
                 ['cache', 'yes'],
+                ['cache-secs', '40'],
                 ['demuxer-max-bytes', '96MiB'],
-                ['demuxer-readahead-secs', '12'],
+                ['demuxer-max-back-bytes', '16MiB'],
+                ['demuxer-readahead-secs', '30'],
                 ['network-timeout', '20'],
+                [
+                  'stream-lavf-o',
+                  'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5'
+                ],
               ]
             : live
             ? const [
@@ -372,9 +313,8 @@ class _PlayerState extends State<PlayerScreen> {
                 ['video-sync', 'display-resample'],
                 ['interpolation', 'no'],
                 ['cache', 'yes'],
-                ['demuxer-max-bytes', '96MiB'],
-                ['demuxer-readahead-secs', '20'],
-                ['network-timeout', '20'],
+                ['demuxer-max-bytes', '64MiB'],
+                ['demuxer-readahead-secs', '8'],
               ];
         for (final kv in props) {
           try {
@@ -429,7 +369,7 @@ class _PlayerState extends State<PlayerScreen> {
     final total = player.state.duration.inSeconds;
     if (!ready || live || p <= 0) return;
     Extras.setDuration(widget.item, total);
-    Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p, total);
+    Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p);
   }
 
   Future<void> loadSubtitle() async {
@@ -455,6 +395,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   @override
   void initState() {
+    _armHudAutoHide();
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations([
@@ -512,7 +453,6 @@ class _PlayerState extends State<PlayerScreen> {
   void dispose() {
     _hudHideTimer?.cancel();
     _seekHoldTimer?.cancel();
-    _seekAccT?.cancel();
     persist();
     closed = true;
     sub?.cancel();
@@ -621,18 +561,8 @@ class _PlayerState extends State<PlayerScreen> {
                 key: ValueKey(fit),
                 controller: controller,
                 fit: fits[fit],
-                controls: UiX.tv ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
-            if (!live)
-              Positioned.fill(
-                  child: TitleLogoLoading(
-                      player: player,
-                      title: widget.seriesTitle ?? widget.item.title,
-                      series: widget.item.kind == Kind.series,
-                      dubbed: RegExp(r'dublaj', caseSensitive: false)
-                          .hasMatch(widget.item.name),
-                      onBack: () => Navigator.pop(context))),
             Positioned(
               left: 16,
               top: 64,
@@ -665,9 +595,6 @@ class _PlayerState extends State<PlayerScreen> {
                         opacity: _showControls ? 1 : 0,
                         duration: const Duration(milliseconds: 650),
                         child: Stack(children: [
-                          if (UiX.tv)
-                            _TvBar(player: player, live: live, title: widget.item.name, seekAcc: _seekAcc)
-                          else
                           _TvHudOverlay(
                             player: player,
                             live: live,
@@ -710,7 +637,7 @@ class _PlayerState extends State<PlayerScreen> {
             if (!live && introShow && nextIn == null)
               Positioned(
                   right: 20,
-                  bottom: _showControls ? 130 : 28,
+                  bottom: _showControls ? 120 : 28,
                   child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                           backgroundColor: Colors.white.withOpacity(0.28),
@@ -893,95 +820,6 @@ class _TvHudOverlay extends StatelessWidget {
             },
           );
         },
-      ),
-    );
-  }
-}
-
-
-class _TvBar extends StatelessWidget {
-  final Player player;
-  final bool live;
-  final String title;
-  final int seekAcc;
-  const _TvBar({required this.player, required this.live, required this.title, required this.seekAcc});
-
-  String _f(Duration d) {
-    final t = d.inSeconds < 0 ? 0 : d.inSeconds;
-    final h = t ~/ 3600, m = (t % 3600) ~/ 60, sec = t % 60;
-    String two(int n) => n.toString().padLeft(2, '0');
-    return h > 0 ? '$h:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final w = MediaQuery.of(context).size.width / 1280;
-    return IgnorePointer(
-      child: Container(
-        decoration: const BoxDecoration(
-            gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xCC000000), Color(0x00000000), Color(0x00000000), Color(0xDD000000)],
-                stops: [0, 0.22, 0.6, 1])),
-        padding: EdgeInsets.fromLTRB(48 * w, 28 * w, 48 * w, 30 * w),
-        child: Column(children: [
-          Row(children: [
-            Expanded(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white, fontSize: 24 * w, fontWeight: FontWeight.w700))),
-            Text('▲ Seçenekler', style: TextStyle(color: Colors.white70, fontSize: 16 * w)),
-          ]),
-          const Spacer(),
-          if (seekAcc != 0)
-            Padding(
-                padding: EdgeInsets.only(bottom: 14 * w),
-                child: Text('${seekAcc > 0 ? '+' : ''}$seekAcc sn',
-                    style: TextStyle(color: Colors.white, fontSize: 34 * w, fontWeight: FontWeight.w800))),
-          if (live)
-            Row(children: [
-              Text('● CANLI', style: TextStyle(color: Colors.redAccent, fontSize: 20 * w, fontWeight: FontWeight.w700)),
-            ])
-          else
-            StreamBuilder<Duration>(
-                stream: player.stream.position,
-                initialData: player.state.position,
-                builder: (c, ps) {
-                  final pos = ps.data ?? Duration.zero;
-                  return StreamBuilder<Duration>(
-                      stream: player.stream.duration,
-                      initialData: player.state.duration,
-                      builder: (c, ds) {
-                        final dur = ds.data ?? Duration.zero;
-                        final v = dur.inMilliseconds > 0
-                            ? (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0)
-                            : 0.0;
-                        return Row(children: [
-                          StreamBuilder<bool>(
-                              stream: player.stream.playing,
-                              initialData: player.state.playing,
-                              builder: (c, pl) => Icon(
-                                  (pl.data ?? true) ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                  color: Colors.white, size: 40 * w)),
-                          SizedBox(width: 14 * w),
-                          Text(_f(pos), style: TextStyle(color: Colors.white, fontSize: 20 * w)),
-                          SizedBox(width: 14 * w),
-                          Expanded(
-                              child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: LinearProgressIndicator(
-                                      value: v,
-                                      minHeight: 10 * w,
-                                      backgroundColor: Colors.white24,
-                                      valueColor: const AlwaysStoppedAnimation(Color(0xFFE53935))))),
-                          SizedBox(width: 14 * w),
-                          Text(_f(dur), style: TextStyle(color: Colors.white70, fontSize: 20 * w)),
-                        ]);
-                      });
-                }),
-        ]),
       ),
     );
   }

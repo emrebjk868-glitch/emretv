@@ -94,16 +94,16 @@ class _TvLiveState extends State<TvLive> {
               padding:
                   EdgeInsets.symmetric(horizontal: 14, vertical: _s(c, 12)),
               decoration: BoxDecoration(
-                  color: f ? _red : const Color(0x33E53935),
+                  color: f ? Colors.white : const Color(0x33E53935),
                   borderRadius: BorderRadius.circular(10)),
               child: Row(children: [
                 Icon(edit ? Icons.check_rounded : Icons.tune_rounded,
                     size: _s(c, 18),
-                    color: f ? Colors.white : Colors.white70),
+                    color: f ? Colors.black : Colors.white70),
                 const SizedBox(width: 8),
                 Text(edit ? 'Bitti' : 'Düzenle',
                     style: TextStyle(
-                        color: f ? Colors.white : Colors.white,
+                        color: f ? Colors.black : Colors.white,
                         fontSize: _s(c, 15))),
               ]))));
 
@@ -188,7 +188,7 @@ class _TvLiveState extends State<TvLive> {
                 builder: (c, f) => Container(
                     padding: EdgeInsets.all(_s(c, 8)),
                     decoration: BoxDecoration(
-                        color: f ? _red : const Color(0x14FFFFFF),
+                        color: f ? Colors.white : const Color(0x14FFFFFF),
                         borderRadius: BorderRadius.circular(10)),
                     child: Row(children: [
                       SizedBox(
@@ -201,7 +201,7 @@ class _TvLiveState extends State<TvLive> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  color: f ? Colors.white : Colors.white,
+                                  color: f ? Colors.black : Colors.white,
                                   fontSize: _s(c, 16)))),
                     ])))),
         const SizedBox(width: 6),
@@ -217,7 +217,7 @@ class _TvLiveState extends State<TvLive> {
             builder: (c, f) => Container(
                 padding: EdgeInsets.all(_s(c, 10)),
                 decoration: BoxDecoration(
-                    color: f ? _red : const Color(0x14FFFFFF),
+                    color: f ? Colors.white : const Color(0x14FFFFFF),
                     shape: BoxShape.circle),
                 child: Icon(
                     Store.isFavorite(it)
@@ -225,7 +225,7 @@ class _TvLiveState extends State<TvLive> {
                         : Icons.star_border_rounded,
                     color: Store.isFavorite(it)
                         ? const Color(0xFFFFC107)
-                        : (f ? Colors.white : Colors.white54),
+                        : (f ? Colors.black : Colors.white54),
                     size: _s(c, 24)))),
       ]));
 
@@ -247,7 +247,7 @@ class _TvLiveState extends State<TvLive> {
                         decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: f ? _red : Colors.transparent,
+                                color: f ? Colors.white : Colors.transparent,
                                 width: 3)),
                         child: ClipRRect(
                             borderRadius: BorderRadius.circular(9),
@@ -304,7 +304,7 @@ class _TvLiveState extends State<TvLive> {
                                   horizontal: 14, vertical: _s(c, 12)),
                               decoration: BoxDecoration(
                                   color: f
-                                      ? _red
+                                      ? Colors.white
                                       : on
                                           ? const Color(0x33E53935)
                                           : const Color(0x14FFFFFF),
@@ -314,7 +314,7 @@ class _TvLiveState extends State<TvLive> {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                       color: f
-                                          ? Colors.white
+                                          ? Colors.black
                                           : (edit &&
                                                   Store.hidden(Kind.live)
                                                       .contains(k.id))

@@ -67,9 +67,7 @@ class Store {
   }
 
   static int position(Item i) => prefs.getInt('pos_${i.key}') ?? 0;
-  static int duration(Item i) => prefs.getInt('dur_${i.key}') ?? 0;
-  static void setPosition(Item i, int sec, [int dur = 0]) {
-    if (dur > 0) prefs.setInt('dur_${i.key}', dur);
+  static void setPosition(Item i, int sec) {
     prefs.setInt('pos_${i.key}', sec);
     final l = recent()..removeWhere((r) => r.key == i.key);
     if (sec > 0) l.insert(0, i);

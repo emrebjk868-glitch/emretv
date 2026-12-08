@@ -8,7 +8,7 @@ import 'extras.dart';
 // Sadece TV: kumanda (yon tuslari + OK) ile gezilen detay sayfasi.
 
 const Color _fxRed = Color(0xFFE53935);
-const Color _fxBg = Color(0xFF0E0506);
+const Color _fxBg = Color(0xFF0B0B0F);
 
 bool _fxIsOk(KeyEvent e) =>
     e is KeyDownEvent &&
@@ -84,10 +84,10 @@ class TvFxBtn extends StatelessWidget {
             decoration: BoxDecoration(
                 color: primary
                     ? _fxRed
-                    : (f ? _fxRed : Colors.white.withOpacity(0.12)),
+                    : (f ? Colors.white : Colors.white.withOpacity(0.12)),
                 borderRadius: BorderRadius.circular(s(14)),
                 border: Border.all(
-                    color: f ? const Color(0xFFFF8A80) : Colors.white24,
+                    color: f ? Colors.white : Colors.white24,
                     width: f ? 3 : 1),
                 boxShadow: f
                     ? [
@@ -103,7 +103,7 @@ class TvFxBtn extends StatelessWidget {
                   size: s(24),
                   color: primary
                       ? Colors.white
-                      : (f ? Colors.white : Colors.white)),
+                      : (f ? Colors.black : Colors.white)),
               SizedBox(width: s(8)),
               Text(label,
                   style: TextStyle(
@@ -111,7 +111,7 @@ class TvFxBtn extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       color: primary
                           ? Colors.white
-                          : (f ? Colors.white : Colors.white))),
+                          : (f ? Colors.black : Colors.white))),
             ])));
   }
 }
@@ -445,20 +445,20 @@ class _TvFxDetailState extends State<TvFxDetail> {
                                 horizontal: s(20), vertical: s(8)),
                             decoration: BoxDecoration(
                                 color: f
-                                    ? _fxRed
+                                    ? Colors.white
                                     : (on
                                         ? _fxRed
                                         : Colors.white.withOpacity(0.12)),
                                 borderRadius: BorderRadius.circular(s(12)),
                                 border: Border.all(
-                                    color: f ? const Color(0xFFFF8A80) : Colors.white24,
+                                    color: f ? Colors.white : Colors.white24,
                                     width: f ? 3 : 1)),
                             child: Text('Sezon ${keys[n]}',
                                 style: TextStyle(
                                     fontSize: s(17),
                                     fontWeight: FontWeight.w700,
                                     color:
-                                        f ? Colors.white : Colors.white)))));
+                                        f ? Colors.black : Colors.white)))));
               })),
       SizedBox(height: s(12)),
       for (var n = 0; n < eps.length; n++) _episode(eps[n], n, s),
@@ -478,11 +478,11 @@ class _TvFxDetailState extends State<TvFxDetail> {
                     horizontal: s(18), vertical: s(12)),
                 decoration: BoxDecoration(
                     color: f
-                        ? _fxRed
+                        ? Colors.white
                         : Colors.white.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(s(12)),
                     border: Border.all(
-                        color: f ? const Color(0xFFFF8A80) : Colors.transparent,
+                        color: f ? Colors.white : Colors.transparent,
                         width: 3)),
                 child: Column(children: [
                   Row(children: [
@@ -506,15 +506,15 @@ class _TvFxDetailState extends State<TvFxDetail> {
                             style: TextStyle(
                                 fontSize: s(18),
                                 fontWeight: FontWeight.w600,
-                                color: f ? Colors.white : Colors.white))),
+                                color: f ? Colors.black : Colors.white))),
                     if (p > 10)
                       Text(_time(p),
                           style: TextStyle(
                               fontSize: s(14),
-                              color: f ? Colors.white70 : Colors.white54)),
+                              color: f ? Colors.black54 : Colors.white54)),
                     SizedBox(width: s(10)),
                     Icon(Icons.play_arrow_rounded,
-                        size: s(26), color: f ? Colors.white : Colors.white70),
+                        size: s(26), color: f ? Colors.black : Colors.white70),
                   ]),
                   if (pr > 0)
                     Padding(

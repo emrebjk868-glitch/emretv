@@ -14,7 +14,7 @@ Widget _tvChip(BuildContext c, String name, VoidCallback onTap,
                   horizontal: _s(c, 18), vertical: _s(c, 8)),
               decoration: BoxDecoration(
                   color: f
-                      ? _red
+                      ? Colors.white
                       : on
                           ? _red
                           : const Color(0x14FFFFFF),
@@ -23,13 +23,13 @@ Widget _tvChip(BuildContext c, String name, VoidCallback onTap,
                 if (icon != null) ...[
                   Icon(icon,
                       size: _s(c, 18),
-                      color: f ? Colors.white : Colors.white70),
+                      color: f ? Colors.black : Colors.white70),
                   const SizedBox(width: 6),
                 ],
                 Text(name,
                     style: TextStyle(
                         color: f
-                            ? Colors.white
+                            ? Colors.black
                             : dim
                                 ? Colors.white38
                                 : Colors.white,
@@ -48,18 +48,18 @@ Widget _tvBtn(BuildContext c, String label, IconData icon, VoidCallback onTap,
               horizontal: _s(c, 20), vertical: _s(c, 12)),
           decoration: BoxDecoration(
               color: f
-                  ? _red
+                  ? Colors.white
                   : danger
                       ? const Color(0x55E53935)
                       : const Color(0x14FFFFFF),
               borderRadius: BorderRadius.circular(12)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon,
-                size: _s(c, 22), color: f ? Colors.white : Colors.white70),
+                size: _s(c, 22), color: f ? Colors.black : Colors.white70),
             const SizedBox(width: 10),
             Text(label,
                 style: TextStyle(
-                    color: f ? Colors.white : Colors.white,
+                    color: f ? Colors.black : Colors.white,
                     fontSize: _s(c, 16),
                     fontWeight: FontWeight.w600)),
           ])));
@@ -220,8 +220,7 @@ class _TvFavOrderState extends State<TvFavOrder> {
 
 // Ayarlar: PIN ve cikis
 class TvSettings extends StatefulWidget {
-  final Xtream x;
-  const TvSettings(this.x, {super.key});
+  const TvSettings({super.key});
   @override
   State<TvSettings> createState() => _TvSettingsState();
 }
@@ -282,14 +281,6 @@ class _TvSettingsState extends State<TvSettings> {
               _setPin),
           if (Store.pin().isNotEmpty)
             _tvBtn(context, 'PIN kaldır', Icons.lock_open_rounded, _removePin),
-          for (final k in const [Kind.live, Kind.movie, Kind.series])
-            _tvBtn(
-                context,
-                k == Kind.live ? 'Canlı kategorileri' : k == Kind.movie ? 'Film kategorileri' : 'Dizi kategorileri',
-                Icons.visibility_off_rounded, () async {
-              if (!await askPin(context) || !mounted) return;
-              Navigator.push(context, MaterialPageRoute(builder: (_) => TvCatManage(widget.x, k)));
-            }),
           _tvBtn(context, 'Çıkış yap', Icons.logout_rounded, _logout,
               danger: true),
         ]),
@@ -302,67 +293,3 @@ final ButtonStyle tvFocusStyle = ButtonStyle(
         s.contains(MaterialState.focused)
             ? const BorderSide(color: Colors.white, width: 3)
             : null));
-
-
-// Kategori gizle/goster (telefondaki Duzenle ile ayni mantik)
-class TvCatManage extends StatefulWidget {
-  final Xtream x;
-  final Kind kind;
-  const TvCatManage(this.x, this.kind, {super.key});
-  @override
-  State<TvCatManage> createState() => _TvCatManageState();
-}
-
-class _TvCatManageState extends State<TvCatManage> {
-  late final Future<List<Category>> _f = widget.x.categories(widget.kind);
-
-  @override
-  Widget build(BuildContext context) {
-    final hid = Store.hidden(widget.kind);
-    return Scaffold(
-        backgroundColor: _bg,
-        body: Padding(
-            padding: EdgeInsets.fromLTRB(_s(context, 40), _s(context, 24), _s(context, 40), 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Kategoriler: OK ile gizle / göster',
-                  style: TextStyle(color: Colors.white, fontSize: _s(context, 24), fontWeight: FontWeight.w800)),
-              SizedBox(height: _s(context, 12)),
-              Expanded(
-                  child: FutureBuilder<List<Category>>(
-                      future: _f,
-                      builder: (c, s) {
-                        if (!s.hasData) return const Center(child: CircularProgressIndicator());
-                        final l = s.data!;
-                        return ListView.builder(
-                            itemCount: l.length,
-                            itemBuilder: (c, i) {
-                              final k = l[i];
-                              final h = hid.contains(k.id);
-                              return Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: TvTile(
-                                      autofocus: i == 0,
-                                      scale: 1.02,
-                                      onTap: () async {
-                                        await Store.setHidden(widget.kind, k.id, !h);
-                                        if (mounted) setState(() {});
-                                      },
-                                      builder: (c, f) => Container(
-                                          padding: EdgeInsets.symmetric(horizontal: 16, vertical: _s(c, 12)),
-                                          decoration: BoxDecoration(
-                                              color: f ? _red : const Color(0xFF1E1E28),
-                                              borderRadius: BorderRadius.circular(10)),
-                                          child: Row(children: [
-                                            Expanded(
-                                                child: Text(k.name,
-                                                    style: TextStyle(
-                                                        color: f ? Colors.white : (h ? Colors.white38 : Colors.white),
-                                                        fontSize: _s(c, 18)))),
-                                            Icon(h ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                                                color: f ? Colors.white : (h ? Colors.white38 : Colors.greenAccent)),
-                                          ]))));
-                            });
-                      })),
-            ])));
-  }
-}

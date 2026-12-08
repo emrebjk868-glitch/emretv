@@ -1,4 +1,3 @@
 apk_out/
 EmreTV-TV/
-artifact_m/
-artifact_tv/
+*.apk

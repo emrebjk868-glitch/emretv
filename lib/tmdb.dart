@@ -82,29 +82,6 @@ class Tmdb {
     return null;
   }
 
-  Future<String?> logoByTitle(String title, bool tv) async {
-    final q = title.replaceAll(RegExp(r'\(\d{4}\)'), '').trim();
-    final j = await _get(tv ? 'search/tv' : 'search/movie', {'query': q});
-    final l = j['results'] as List;
-    if (l.isEmpty) return null;
-    final id = l.first['id'];
-    final im = await _get('${tv ? 'tv' : 'movie'}/$id/images',
-        {'include_image_language': 'tr,en,null'}, 'en-US');
-    final logos = ((im['logos'] as List?) ?? const [])
-        .where((e) => !'${e['file_path']}'.toLowerCase().endsWith('.svg'))
-        .toList();
-    if (logos.isEmpty) return null;
-    for (final lang in ['tr', 'en', null]) {
-      final c = logos.where((e) => e['iso_639_1'] == lang).toList();
-      if (c.isNotEmpty) {
-        c.sort((a, b) => ((b['vote_average'] ?? 0) as num)
-            .compareTo((a['vote_average'] ?? 0) as num));
-        return 'https://image.tmdb.org/t/p/w500${c.first['file_path']}';
-      }
-    }
-    return 'https://image.tmdb.org/t/p/w500${logos.first['file_path']}';
-  }
-
   Future<String?> trailerByTitle(String title, bool tv) async {
     final j = await _get(tv ? 'search/tv' : 'search/movie', {'query': title});
     final l = j['results'] as List;

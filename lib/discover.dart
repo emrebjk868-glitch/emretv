@@ -1,4 +1,3 @@
-import 'skeleton.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -203,7 +202,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     if (!ready) {
-      return const Scaffold(body: SkeletonGrid());
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     // TMDB anahtarı yoksa eski IPTV araması
     if (key == null) return IptvSearchScreen(widget.x);
@@ -217,7 +216,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 onSubmitted: Extras.addQuery,
                 onChanged: changed)),
         body: busy
-            ? const SkeletonGrid()
+            ? const Center(child: CircularProgressIndicator())
             : err.isNotEmpty
                 ? Center(child: Text(err))
                 : res.isEmpty
@@ -356,7 +355,7 @@ class _DiscoverState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!ready) return const SkeletonGrid();
+    if (!ready) return const Center(child: CircularProgressIndicator());
     if (key == null) {
       return Padding(
           padding: const EdgeInsets.all(24),
@@ -381,7 +380,7 @@ class _DiscoverState extends State<DiscoverScreen> {
         future: data,
         builder: (_, s) {
           if (s.connectionState != ConnectionState.done) {
-            return const SkeletonGrid();
+            return const Center(child: CircularProgressIndicator());
           }
           if (s.hasError) {
             return Center(
