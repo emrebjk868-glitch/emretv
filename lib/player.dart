@@ -336,7 +336,19 @@ class _PlayerState extends State<PlayerScreen> {
     try {
       final dynamic p = player.platform;
       if (p != null) {
-        final props = live
+        final props = UiX.tv
+            ? const [
+                ['hwdec', 'mediacodec,mediacodec-copy'],
+                ['profile', 'fast'],
+                ['deband', 'no'],
+                ['video-sync', 'audio'],
+                ['interpolation', 'no'],
+                ['cache', 'yes'],
+                ['demuxer-max-bytes', '96MiB'],
+                ['demuxer-readahead-secs', '12'],
+                ['network-timeout', '20'],
+              ]
+            : live
             ? const [
                 ['hwdec', 'mediacodec'],
                 ['profile', 'gpu-hq'],

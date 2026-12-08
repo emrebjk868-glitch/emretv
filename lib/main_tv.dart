@@ -986,6 +986,7 @@ class TvHome extends StatefulWidget {
 
 class _TvHomeState extends State<TvHome> {
   int tab = 0;
+  final ValueNotifier<bool> _open = ValueNotifier<bool>(false);
   late final TvData d = TvData(widget.x);
 
   void _rf() {
@@ -1063,72 +1064,288 @@ class _TvHomeState extends State<TvHome> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-      backgroundColor: _bg,
-      body: Container(decoration: _tvBgDeco, child: Row(children: [
-        Container(
-            width: _s(context, 230),
-            color: const Color(0xCC0A0405),
-            padding: EdgeInsets.fromLTRB(16, _s(context, 30), 16, 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                  padding: const EdgeInsets.only(left: 8, bottom: 26),
-                  child: Row(children: [
-                    Image.asset('assets/logo.png',
-                        height: _s(context, 40),
-                        errorBuilder: (_, __, ___) => const SizedBox()),
-                    SizedBox(width: _s(context, 8)),
-                    Text('Emre',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: _s(context, 28),
-                            fontWeight: FontWeight.w800)),
-                    Text('TV',
-                        style: TextStyle(
-                            color: _red,
-                            fontSize: _s(context, 28),
-                            fontWeight: FontWeight.w800)),
-                  ])),
-              for (var i = 0; i < _names.length; i++)
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TvTile(
-                        scale: 1.04,
-                        onTap: () => setState(() => tab = i),
-                        onFocus: () {
-                          if (tab != i) setState(() => tab = i);
-                        },
-                        builder: (c, f) => Container(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 14, vertical: _s(c, 13)),
+  Widget _logo(BuildContext context) => Container(
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [BoxShadow(color: _red.withOpacity(0.5), blurRadius: 20)]),
+      child: Image.asset('assets/logo.png',
+          height: _s(context, 38),
+          errorBuilder: (_, __, ___) => const SizedBox()));
+
+  Widget _brand(BuildContext context, bool open) {
+    if (!open) {
+      return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Center(child: _logo(context)));
+    }
+    return Padding(
+        padding: const EdgeInsets.only(left: 6, bottom: 12),
+        child: Row(children: [
+          _logo(context),
+          SizedBox(width: _s(context, 10)),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('Emre',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: _s(context, 27),
+                      fontWeight: FontWeight.w800)),
+              ShaderMask(
+                  shaderCallback: (r) => const LinearGradient(
+                          colors: [Color(0xFFFF5252), Color(0xFFFF9800)])
+                      .createShader(r),
+                  child: Text('TV',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: _s(context, 27),
+                          fontWeight: FontWeight.w800))),
+            ]),
+            Text('I P T V',
+                style: TextStyle(
+                    color: Colors.white38,
+                    fontSize: _s(context, 10),
+                    letterSpacing: 3,
+                    fontWeight: FontWeight.w600)),
+          ]),
+        ]));
+  }
+
+  Widget _tile(BuildContext context, int i, bool open) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: TvTile(
+          scale: 1.04,
+          onTap: () => setState(() => tab = i),
+          onFocus: () {
+            if (tab != i) setState(() => tab = i);
+          },
+          builder: (c, f) {
+            final icon = Icon(_icons[i],
+                size: _s(c, 24),
+                color: f
+                    ? Colors.white
+                    : tab == i
+                        ? _red
+                        : Colors.white70);
+            return Container(
+                padding: EdgeInsets.symmetric(
+                    horizontal: open ? 14 : 0, vertical: _s(c, 11)),
+                decoration: BoxDecoration(
+                    color: f
+                        ? _red
+                        : tab == i
+                            ? const Color(0x1FE53935)
+                            : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12)),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  if (open)
+                    Row(children: [
+                      icon,
+                      const SizedBox(width: 12),
+                      Text(_names[i],
+                          style: TextStyle(
+                              color: f || tab == i
+                                  ? Colors.white
+                                  : const Color(0xC7FFFFFF),
+                              fontSize: _s(c, 17),
+                              fontWeight: tab == i
+                                  ? FontWeight.w700
+                                  : FontWeight.w400)),
+                    ])
+                  else
+                    Center(child: icon),
+                  if (tab == i && !f)
+                    Positioned(
+                        left: open ? -14 : 0,
+                        top: 9,
+                        bottom: 9,
+                        child: Container(
+                            width: 3.5,
                             decoration: BoxDecoration(
-                                color: f
-                                    ? _red
-                                    : tab == i
-                                        ? const Color(0x33E53935)
-                                        : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12)),
-                            child: Row(children: [
-                              Icon(_icons[i],
-                                  size: _s(c, 24),
-                                  color: f
-                                      ? Colors.white
-                                      : tab == i
-                                          ? _red
-                                          : Colors.white70),
-                              const SizedBox(width: 12),
-                              Text(_names[i],
-                                  style: TextStyle(
-                                      color: f ? Colors.white : Colors.white,
-                                      fontSize: _s(c, 17),
-                                      fontWeight: tab == i
-                                          ? FontWeight.w700
-                                          : FontWeight.w400)),
-                            ])))),
-            ])),
-        Expanded(child: FocusTraversalGroup(child: _pages())),
-      ])));
+                                color: _red,
+                                borderRadius: BorderRadius.circular(2)))),
+                ]));
+          }));
+
+  Widget _sideBar(BuildContext context, bool open, double r, double e) {
+    final w = open ? e : r;
+    return Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (v) => _open.value = v,
+        child: AnimatedContainer(
+            width: w,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xE6180607),
+                      Color(0xE60A0405),
+                      Color(0xE62B0A0C)
+                    ]),
+                border: Border(
+                    right: BorderSide(color: Color(0x66E53935), width: 1)),
+                boxShadow: [
+                  BoxShadow(color: Color(0x33E53935), blurRadius: 24)
+                ]),
+            child: ClipRect(
+                child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    minWidth: w,
+                    maxWidth: w,
+                    child: Padding(
+                        padding:
+                            EdgeInsets.fromLTRB(16, _s(context, 26), 16, 12),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _brand(context, open),
+                              Container(
+                                  height: 1,
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  decoration: const BoxDecoration(
+                                      gradient: LinearGradient(colors: [
+                                    Color(0xCCE53935),
+                                    Color(0x00E53935)
+                                  ]))),
+                              Expanded(
+                                  child: SingleChildScrollView(
+                                      clipBehavior: Clip.none,
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        for (var i = 0;
+                                            i < _names.length;
+                                            i++) ...[
+                                          if (i == 2 || i == 5)
+                                            Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                        10, 2, 10, 8),
+                                                child: Container(
+                                                    height: 1,
+                                                    color: Colors.white12)),
+                                          _tile(context, i, open),
+                                        ],
+                                      ]))),
+                              Container(
+                                  height: 1,
+                                  margin: const EdgeInsets.only(
+                                      top: 6, bottom: 10),
+                                  decoration: const BoxDecoration(
+                                      gradient: LinearGradient(colors: [
+                                    Color(0x55FFFFFF),
+                                    Color(0x00FFFFFF)
+                                  ]))),
+                              Padding(
+                                  padding: EdgeInsets.only(left: open ? 8 : 0),
+                                  child: open
+                                      ? const _TvClock()
+                                      : const Center(
+                                          child: _TvClock(compact: true))),
+                            ]))))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = _s(context, 84), e = _s(context, 230);
+    final pages = RepaintBoundary(child: FocusTraversalGroup(child: _pages()));
+    return Scaffold(
+        backgroundColor: _bg,
+        body: Container(
+            decoration: _tvBgDeco,
+            child: ValueListenableBuilder<bool>(
+                valueListenable: _open,
+                child: pages,
+                builder: (c, open, kid) => Stack(children: [
+                      Positioned.fill(
+                          left: r,
+                          child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(end: open ? e - r : 0),
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              child: kid,
+                              builder: (c2, v, k) => Transform.translate(
+                                  offset: Offset(v, 0), child: k))),
+                      Positioned.fill(
+                          left: r,
+                          child: IgnorePointer(
+                              child: AnimatedOpacity(
+                                  opacity: open ? 1 : 0,
+                                  duration: const Duration(milliseconds: 180),
+                                  child: const ColoredBox(
+                                      color: Color(0x80000000))))),
+                      Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          child: _sideBar(c, open, r, e)),
+                    ]))));
+  }
+}
+
+
+class _TvClock extends StatefulWidget {
+  final bool compact;
+  const _TvClock({this.compact = false});
+  @override
+  State<_TvClock> createState() => _TvClockState();
+}
+
+class _TvClockState extends State<_TvClock> {
+  Timer? _t;
+  DateTime _n = DateTime.now();
+  static const _gun = [
+    'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'
+  ];
+  static const _ay = [
+    'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+    'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 15), (_) {
+      final n = DateTime.now();
+      if (mounted && n.minute != _n.minute) setState(() => _n = n);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String two(int v) => v < 10 ? '0$v' : '$v';
+    if (widget.compact) {
+      return Text('${two(_n.hour)}:${two(_n.minute)}',
+          style: TextStyle(
+              color: Colors.white70,
+              fontSize: _s(context, 14),
+              fontWeight: FontWeight.w500));
+    }
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${two(_n.hour)}:${two(_n.minute)}',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: _s(context, 30),
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: 1)),
+          Text('${_gun[_n.weekday - 1]}, ${_n.day} ${_ay[_n.month - 1]}',
+              style: TextStyle(
+                  color: Colors.white70, fontSize: _s(context, 13))),
+        ]);
+  }
 }
 
 
