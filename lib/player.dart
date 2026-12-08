@@ -131,7 +131,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   Timer? _hudHideTimer;
   Timer? _seekHoldTimer;
-  bool _showControls = true;
+  bool _showControls = false;
 
   String? _tapMsg;
   bool _tapRight = true;
@@ -172,9 +172,9 @@ class _PlayerState extends State<PlayerScreen> {
   void _armHudAutoHide() {
     _hudHideTimer?.cancel();
     if (!_showControls && mounted) setState(() => _showControls = true);
-    _hudHideTimer = Timer(const Duration(seconds: 6), () {
+    _hudHideTimer = Timer(const Duration(seconds: 3), () {
       if (!mounted) return;
-      if (player.state.playing && _showControls) {
+      if ((player.state.playing || player.state.position == Duration.zero) && _showControls) {
         setState(() => _showControls = false);
       }
     });
@@ -443,7 +443,6 @@ class _PlayerState extends State<PlayerScreen> {
 
   @override
   void initState() {
-    _armHudAutoHide();
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations([
