@@ -439,7 +439,10 @@ class _DetailState extends State<DetailScreen> {
         context,
         MaterialPageRoute(
             builder: (_) =>
-                PlayerScreen(widget.x.url(i), i, queue: q, urlOf: widget.x.url)));
+                PlayerScreen(widget.x.url(i), i,
+                queue: q,
+                urlOf: widget.x.url,
+                seriesTitle: series ? widget.item.title : null)));
     if (mounted) setState(() {});
   }
 

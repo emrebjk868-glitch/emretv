@@ -8,14 +8,16 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'api.dart';
 import 'store.dart';
 import 'extras.dart';
+import 'title_logo.dart';
 
 class PlayerScreen extends StatefulWidget {
   final String url;
   final Item item;
   final List<Item> queue;
   final String Function(Item)? urlOf;
+  final String? seriesTitle;
   const PlayerScreen(this.url, this.item,
-      {this.queue = const [], this.urlOf, super.key});
+      {this.queue = const [], this.urlOf, this.seriesTitle, super.key});
   @override
   State<PlayerScreen> createState() => _PlayerState();
 }
@@ -91,6 +93,7 @@ class _PlayerState extends State<PlayerScreen> {
         context,
         MaterialPageRoute(
             builder: (_) => PlayerScreen(widget.urlOf!(n), n,
+            seriesTitle: widget.seriesTitle,
                 queue: widget.queue, urlOf: widget.urlOf)));
   }
 
@@ -610,6 +613,15 @@ class _PlayerState extends State<PlayerScreen> {
                 controls: UiX.tv ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
+            if (!live)
+              Positioned.fill(
+                  child: TitleLogoLoading(
+                      player: player,
+                      title: widget.seriesTitle ?? widget.item.title,
+                      series: widget.item.kind == Kind.series,
+                      dubbed: RegExp(r'dublaj', caseSensitive: false)
+                          .hasMatch(widget.item.name),
+                      onBack: () => Navigator.pop(context))),
             Positioned(
               left: 16,
               top: 64,
