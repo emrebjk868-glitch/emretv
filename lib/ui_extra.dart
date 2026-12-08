@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
-// Sinematik acilis: kirmizi "E" serit serit olusur, renkli isik cizgileri
-// ekrana yayilir, EMRETV yazisi belirir, kamera harfe dalar, uygulama acilir.
+// Sinematik acilis: kirmizi-altin ok kenar kenar olusur, renkli isik cizgileri
+// ekrana yayilir, EMRE TV yazisi belirir, kamera seride dalar, uygulama acilir.
 // Uygulama, animasyon bitene kadar hic cizilmez (takilma/atlama olmaz).
 class SplashGate extends StatefulWidget {
   static bool shown = false;
@@ -17,6 +19,13 @@ class _SplashGateState extends State<SplashGate>
   static const int total = 5400;
   AnimationController? _c;
   bool _done = false;
+  ui.Image? _ok, _yazi;
+
+  Future<ui.Image> _load(String path) async {
+    final data = await rootBundle.load(path);
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    return (await codec.getNextFrame()).image;
+  }
 
   @override
   void initState() {
@@ -29,6 +38,12 @@ class _SplashGateState extends State<SplashGate>
     _c = AnimationController(
         vsync: this, animationBehavior: AnimationBehavior.preserve, duration: const Duration(milliseconds: total));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        _ok = await _load('assets/splash_ok.png');
+        _yazi = await _load('assets/splash_yazi.png');
+      } catch (e) {
+        debugPrint('splash: $e');
+      }
       await Future.delayed(const Duration(milliseconds: 400));
       if (!mounted) return;
       _c!.forward().whenComplete(() {
@@ -58,13 +73,14 @@ class _SplashGateState extends State<SplashGate>
             animation: _c!,
             builder: (c, _) => CustomPaint(
                 size: Size.infinite,
-                painter: _IntroPainter(_c!.value * total))));
+                painter: _IntroPainter(_c!.value * total, _ok, _yazi))));
   }
 }
 
 class _IntroPainter extends CustomPainter {
   final double ms;
-  _IntroPainter(this.ms);
+  final ui.Image? ok, yazi;
+  _IntroPainter(this.ms, this.ok, this.yazi);
 
   static const _rayCols = [
     Color(0xFFE50914),
@@ -83,9 +99,9 @@ class _IntroPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2, cy = size.height / 2;
     final H = math.min(size.height * 0.52, size.width * 0.3);
-    final W = H * 0.78;
-    final T = H * 0.21;
-    final left = cx - W / 2, top = cy - H / 2 - H * 0.06;
+    final aH = H * 1.12;
+    final aW = aH * (ok == null ? 0.95 : ok!.width / ok!.height);
+    final left = cx - aW / 2, top = cy - aH / 2 - H * 0.12;
 
     final zoom = 1.0 + 16.0 * _p(4300, 1000, Curves.easeInCubic);
     final fade = 1.0 - _p(4700, 650);
@@ -129,68 +145,77 @@ class _IntroPainter extends CustomPainter {
       }
     }
 
+    // kamera okun sol seridine dalar
+    final px = left + aW * 0.14, py = top + aH * 0.5;
     canvas.save();
-    canvas.translate(cx, cy);
+    canvas.translate(px + (cx - px) * _p(4300, 1000, Curves.easeInCubic),
+        py + (cy - py) * _p(4300, 1000, Curves.easeInCubic));
     canvas.scale(zoom);
-    canvas.translate(-cx, -cy);
+    canvas.translate(-px, -py);
 
-    // E harfi: omurga ve 3 kol, serit serit
-    final spine = _p(500, 800, Curves.easeOutCubic);
-    final armW = [W, W * 0.86, W];
-    final armY = [top, top + (H - T) / 2, top + H - T];
+    // ok: sol kenar, ust kenar, alt kenar sirayla olusur
     final glow = (0.25 + 0.75 * _p(1700, 900, Curves.easeOut)) * fade;
+    final img = ok;
+    if (img != null) {
+      final dst = Rect.fromLTWH(left, top, aW, aH);
+      final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+      Offset o(double x, double y) => Offset(left + aW * x, top + aH * y);
+      final art = Paint()
+        ..filterQuality = FilterQuality.high
+        ..color = Color.fromRGBO(0, 0, 0, fade);
 
-    void bar(Rect r, double depth) {
-      if (r.width <= 0 || r.height <= 0) return;
-      // yumusak parlama
-      canvas.drawRect(
-          r.inflate(T * 0.35),
-          Paint()
-            ..color = Color.fromRGBO(229, 9, 20, 0.35 * glow)
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, T * 0.5));
-      canvas.drawRect(
-          r,
-          Paint()
-            ..shader = LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color.lerp(const Color(0xFF7A0710), const Color(0xFFB20710), depth)!
-                      .withOpacity(fade),
-                  const Color(0xFFE50914).withOpacity(fade),
-                  const Color(0xFFFF3D3D).withOpacity(fade)
-                ],
-                stops: const [0, 0.55, 1]).createShader(r));
-      // ust kenar isiltisi
-      canvas.drawRect(
-          Rect.fromLTWH(r.left, r.top, r.width, math.max(2, T * 0.08)),
-          Paint()..color = Color.fromRGBO(255, 255, 255, 0.28 * fade));
+      void ciz() {
+        canvas.drawImageRect(
+            img,
+            src,
+            dst,
+            Paint()
+              ..colorFilter = ColorFilter.mode(
+                  Color.fromRGBO(229, 9, 20, 0.7 * glow), BlendMode.srcIn)
+              ..imageFilter = ui.ImageFilter.blur(
+                  sigmaX: aH * 0.06, sigmaY: aH * 0.06, tileMode: TileMode.decal));
+        canvas.drawImageRect(img, src, dst, art);
+      }
+
+      void kenar(List<Offset> alan, Rect acik) {
+        if (acik.width <= 0 || acik.height <= 0) return;
+        canvas.save();
+        canvas.clipPath(Path()..addPolygon(alan, true));
+        canvas.clipRect(acik);
+        ciz();
+        canvas.restore();
+      }
+
+      final sol = _p(500, 800, Curves.easeOutCubic);
+      final ust = _p(1000, 700, Curves.easeOutCubic);
+      final alt = _p(1220, 700, Curves.easeOutCubic);
+      if (alt >= 1) {
+        ciz();
+      } else {
+        final c = o(0.41, 0.47);
+        final pad = aH * 0.2;
+        kenar([c, o(-0.2, -0.2), o(-0.2, 1.2)],
+            Rect.fromLTRB(left - pad, top - pad, left + aW, top - pad + (aH + 2 * pad) * sol));
+        kenar([c, o(-0.2, -0.2), o(1.2, -0.2), o(1.2, 0.53), o(1.0, 0.53)],
+            Rect.fromLTRB(left - pad, top - pad, left - pad + (aW + 2 * pad) * ust, top + aH));
+        kenar([c, o(1.0, 0.53), o(1.2, 0.53), o(1.2, 1.2), o(-0.2, 1.2)],
+            Rect.fromLTRB(left + aW + pad - (aW + 2 * pad) * alt, top, left + aW + pad, top + aH + pad));
+      }
     }
 
-    bar(Rect.fromLTWH(left, top, T, H * spine), 0);
-    for (var i = 0; i < 3; i++) {
-      final p = _p(1000 + i * 220, 700, Curves.easeOutCubic);
-      bar(Rect.fromLTWH(left + T * 0.98, armY[i], (armW[i] - T * 0.98) * p, T), 0.5 + i * 0.2);
-    }
-
-    // EMRETV yazisi
+    // altin EMRE TV yazisi
     final tp = _p(2900, 900, Curves.easeOut) * fade;
-    if (tp > 0) {
-      final fs = H * 0.2;
-      final tx = TextPainter(
-          text: TextSpan(
-              text: 'EMRETV',
-              style: TextStyle(
-                  color: Colors.white.withOpacity(tp),
-                  fontSize: fs,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: fs * 0.35,
-                  shadows: [
-                    Shadow(color: const Color(0xFFE50914).withOpacity(tp), blurRadius: fs * 0.7)
-                  ])),
-          textDirection: TextDirection.ltr)
-        ..layout();
-      tx.paint(canvas, Offset(cx - tx.width / 2 + fs * 0.17, top + H + H * 0.14 + (1 - tp) * 14));
+    final y = yazi;
+    if (tp > 0 && y != null) {
+      final tw = math.min(H * 2.1, size.width * 0.86);
+      final th = tw * y.height / y.width;
+      canvas.drawImageRect(
+          y,
+          Rect.fromLTWH(0, 0, y.width.toDouble(), y.height.toDouble()),
+          Rect.fromLTWH(cx - tw / 2, top + aH + H * 0.08 + (1 - tp) * 14, tw, th),
+          Paint()
+            ..filterQuality = FilterQuality.high
+            ..color = Color.fromRGBO(0, 0, 0, tp));
     }
     canvas.restore();
   }
