@@ -98,32 +98,35 @@ class _IntroPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2, cy = size.height / 2;
-    final H = math.min(size.height * 0.52, size.width * 0.3);
+    final H = math.min(size.height * 0.52, size.width * 0.42);
     final aH = H * 1.12;
-    final aW = aH * (ok == null ? 0.95 : ok!.width / ok!.height);
-    final left = cx - aW / 2, top = cy - aH / 2 - H * 0.12;
+    final aW = aH * (ok == null ? 1.04 : ok!.width / ok!.height);
+    final tw = math.min(H * 1.8, size.width * 0.72);
+    final yi = yazi;
+    final th = yi == null ? tw * 0.22 : tw * yi.height / yi.width;
+    final blockH = aH + H * 0.1 + th;
+    final left = cx - aW / 2, top = cy - blockH / 2;
+    final sx = left + aW * 0.5, sy = top + aH * 0.5;
 
     final zoom = 1.0 + 16.0 * _p(4300, 1000, Curves.easeInCubic);
     final fade = 1.0 - _p(4700, 650);
     final rays = _p(2300, 1900, Curves.easeOut);
 
-    // arka isik halesi
     final halo = (0.15 + 0.5 * _p(1500, 1500, Curves.easeOut)) * fade;
     canvas.drawCircle(
-        Offset(cx, cy),
+        Offset(sx, sy),
         H * 1.4,
         Paint()
           ..shader = RadialGradient(colors: [
             Color.fromRGBO(229, 9, 20, halo * 0.55),
             const Color(0x00000000)
-          ]).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: H * 1.4)));
+          ]).createShader(Rect.fromCircle(center: Offset(sx, sy), radius: H * 1.4)));
 
-    // renkli isik cizgileri
     if (rays > 0) {
-      final a = math.sin(math.pi * _p(2300, 2300)).clamp(0.0, 1.0) * fade;
+      final a = math.sin(math.pi * _p(2300, 2300)).clamp(0.0, 1.0).toDouble() * fade;
       const n = 30;
       for (var i = 0; i < n; i++) {
-        final k = (i / (n - 1)) * 2 - 1; // -1..1
+        final k = (i / (n - 1)) * 2 - 1;
         final seed = ((i * 7919) % 13) / 13.0;
         final x = cx + k * size.width * 0.55 * rays;
         final w = 3.0 + seed * 9.0;
@@ -139,27 +142,42 @@ class _IntroPainter extends CustomPainter {
                   end: Alignment.bottomCenter,
                   colors: [
                     col.withOpacity(0),
-                    col.withOpacity(0.85 * a * (1 - k.abs() * 0.5)),
+                    col.withOpacity((0.85 * a * (1 - k.abs() * 0.5)).toDouble()),
                     col.withOpacity(0)
                   ]).createShader(r));
       }
     }
 
-    // kamera okun sol seridine dalar
-    final px = left + aW * 0.53, py = top + aH * 0.5;
+    final sp = _p(1500, 2600, Curves.easeOut);
+    if (sp > 0) {
+      for (var i = 0; i < 28; i++) {
+        final sd = ((i * 7919) % 97) / 97.0;
+        final sd2 = ((i * 104729) % 89) / 89.0;
+        final ang = (i / 28) * 2 * math.pi + sd;
+        final rr = H * (0.55 + 1.1 * sd2) * (0.35 + 0.65 * sp);
+        final pos = Offset(sx + math.cos(ang) * rr, sy + math.sin(ang) * rr * 0.8);
+        final a2 = (math.sin(math.pi * sp).clamp(0.0, 1.0).toDouble() * fade * (0.4 + 0.6 * sd)).toDouble();
+        canvas.drawCircle(
+            pos,
+            1.2 + 2.4 * sd2,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = (i % 3 == 0 ? const Color(0xFFFFFFFF) : const Color(0xFFFF2A2A)).withOpacity(a2));
+      }
+    }
+
+    final px = left + aW * 0.52, py = top + aH * 0.49;
     canvas.save();
     canvas.translate(px + (cx - px) * _p(4300, 1000, Curves.easeInCubic),
         py + (cy - py) * _p(4300, 1000, Curves.easeInCubic));
     canvas.scale(zoom);
     canvas.translate(-px, -py);
 
-    // ok: sol kenar, ust kenar, alt kenar sirayla olusur
     final glow = (0.25 + 0.75 * _p(1700, 900, Curves.easeOut)) * fade;
     final img = ok;
     if (img != null) {
       final dst = Rect.fromLTWH(left, top, aW, aH);
       final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
-      Offset o(double x, double y) => Offset(left + aW * x, top + aH * y);
       final art = Paint()
         ..filterQuality = FilterQuality.high
         ..color = Color.fromRGBO(0, 0, 0, fade);
@@ -177,41 +195,100 @@ class _IntroPainter extends CustomPainter {
         canvas.drawImageRect(img, src, dst, art);
       }
 
-      void kenar(List<Offset> alan, Rect acik) {
-        if (acik.width <= 0 || acik.height <= 0) return;
+      final pad = aH * 0.2;
+      final xm = left + aW * 0.45, ym = top + aH * 0.5;
+      final xr = left + aW + pad;
+      final sol = _p(500, 900, Curves.easeOutCubic);
+      final ust = _p(1000, 800, Curves.easeOutCubic);
+      final alt = _p(1250, 800, Curves.easeOutCubic);
+
+      void bolge(Rect r) {
+        if (r.width <= 0 || r.height <= 0) return;
         canvas.save();
-        canvas.clipPath(Path()..addPolygon(alan, true));
-        canvas.clipRect(acik);
+        canvas.clipRect(r);
         ciz();
         canvas.restore();
       }
 
-      final dalga = _p(500, 1500, Curves.easeOutCubic);
-      if (dalga >= 1) {
+      void tarama(Offset a, Offset b, double pr) {
+        if (pr <= 0 || pr >= 1) return;
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..color = Color.fromRGBO(255, 150, 130, 0.9 * fade)
+              ..strokeWidth = 3
+              ..blendMode = BlendMode.plus
+              ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 5));
+      }
+
+      if (sol >= 1 && ust >= 1 && alt >= 1) {
         ciz();
-      } else if (dalga > 0) {
-        final pad = aH * 0.2;
-        canvas.save();
-        canvas.clipRect(Rect.fromLTRB(left - pad, top - pad,
-            left - pad + (aW + 2 * pad) * dalga, top + aH + pad));
-        ciz();
+      } else {
+        final ys = top - pad + (aH + 2 * pad) * sol;
+        final xu = xm + (xr - xm) * ust;
+        final xa = xm + (xr - xm) * alt;
+        bolge(Rect.fromLTRB(left - pad, top - pad, xm, ys));
+        bolge(Rect.fromLTRB(xm, top - pad, xu, ym));
+        bolge(Rect.fromLTRB(xm, ym, xa, top + aH + pad));
+        tarama(Offset(left - pad, ys), Offset(xm, ys), sol);
+        tarama(Offset(xu, top - pad), Offset(xu, ym), ust);
+        tarama(Offset(xa, ym), Offset(xa, top + aH + pad), alt);
+      }
+
+      final fp = _p(1950, 800);
+      if (fp > 0 && fp < 1) {
+        final fc = Offset(left + aW * 0.52, top + aH * 0.49);
+        final fr = aH * 0.38;
+        final fa = (0.85 * math.sin(math.pi * fp) * fade).toDouble();
+        canvas.drawCircle(
+            fc,
+            fr,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..shader = RadialGradient(colors: [
+                Color.fromRGBO(255, 235, 225, fa),
+                const Color(0x00FF2020)
+              ]).createShader(Rect.fromCircle(center: fc, radius: fr)));
+      }
+
+      final sh = _p(2300, 1000, Curves.easeInOut);
+      if (sh > 0 && sh < 1) {
+        final box = dst.inflate(aH * 0.05);
+        final bx = -1.6 + 3.2 * sh;
+        canvas.saveLayer(box, Paint());
+        canvas.drawImageRect(img, src, dst, art);
+        canvas.drawRect(
+            box,
+            Paint()
+              ..blendMode = BlendMode.srcATop
+              ..shader = LinearGradient(
+                  begin: Alignment(bx - 0.45, -1.0),
+                  end: Alignment(bx + 0.45, 1.0),
+                  colors: [
+                    const Color(0x00FFFFFF),
+                    Color.fromRGBO(255, 255, 255, 0.75 * fade),
+                    const Color(0x00FFFFFF)
+                  ]).createShader(box));
         canvas.restore();
       }
     }
 
-    // altin EMRE TV yazisi
-    final tp = _p(2900, 900, Curves.easeOut) * fade;
-    final y = yazi;
-    if (tp > 0 && y != null) {
-      final tw = math.min(H * 2.1, size.width * 0.86);
-      final th = tw * y.height / y.width;
+    final traw = _p(2900, 1000, Curves.easeOut);
+    final tp = (traw * fade).toDouble();
+    if (traw > 0 && yi != null) {
+      final ty = top + aH + H * 0.1 + (1 - traw) * 14;
+      final cw = tw * traw;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(cx - cw / 2, ty - 6, cw, th + 12));
       canvas.drawImageRect(
-          y,
-          Rect.fromLTWH(0, 0, y.width.toDouble(), y.height.toDouble()),
-          Rect.fromLTWH(cx - tw / 2, top + aH + H * 0.08 + (1 - tp) * 14, tw, th),
+          yi,
+          Rect.fromLTWH(0, 0, yi.width.toDouble(), yi.height.toDouble()),
+          Rect.fromLTWH(cx - tw / 2, ty, tw, th),
           Paint()
             ..filterQuality = FilterQuality.high
             ..color = Color.fromRGBO(0, 0, 0, tp));
+      canvas.restore();
     }
     canvas.restore();
   }
