@@ -257,24 +257,7 @@ class _NewState extends State<NewScreen> {
       height: 470,
       width: double.infinity,
       child: Stack(fit: StackFit.expand, children: [
-        Image.network(
-            i.icon.replaceFirst(RegExp(r'/t/p/w\d+/'), '/t/p/w780/'),
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            errorBuilder: (_, __, ___) =>
-                const ColoredBox(color: Color(0xFF1A1C24))),
-        const DecoratedBox(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.0, 0.22, 0.5, 1.0],
-                    colors: [
-              Color(0xB3000000),
-              Color(0x00000000),
-              Color(0x00000000),
-              Color(0xFF0B0406)
-            ]))),
+        heroBg(i.icon),
         Positioned(
             left: 16,
             right: 16,

@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 Widget _lamp(Widget child, {double r = 32}) {
@@ -114,4 +115,45 @@ Widget fragBtn(
       label: label,
     ),
   );
+}
+
+Widget heroBg(String icon) {
+  final url = icon.replaceFirst(RegExp(r'/t/p/w\d+/'), '/t/p/w780/');
+  Widget img(Alignment al) => Image.network(url,
+      fit: BoxFit.cover,
+      alignment: al,
+      errorBuilder: (_, __, ___) =>
+          const ColoredBox(color: Color(0xFF1A1C24)));
+  Widget fade(Widget c, List<double> st, List<Color> cl) => ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: st,
+              colors: cl)
+          .createShader(r),
+      child: c);
+  return Stack(fit: StackFit.expand, children: [
+    fade(
+        ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            child: img(Alignment.bottomCenter)),
+        const [0.0, 0.5, 1.0],
+        const [Color(0x00FFFFFF), Color(0x99FFFFFF), Color(0x00FFFFFF)]),
+    fade(img(Alignment.topCenter), const [0.0, 0.55, 1.0],
+        const [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)]),
+    const DecoratedBox(
+        decoration: BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.0, 0.2, 0.5, 0.72, 1.0],
+                colors: [
+          Color(0xB3000000),
+          Color(0x00000000),
+          Color(0x00000000),
+          Color(0x70000000),
+          Color(0x00000000)
+        ]))),
+  ]);
 }
