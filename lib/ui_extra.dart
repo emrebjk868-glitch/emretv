@@ -148,7 +148,7 @@ class _IntroPainter extends CustomPainter {
       }
     }
 
-    final sp = _p(1500, 2600, Curves.easeOut);
+    final sp = _p(1500, 3100, Curves.easeOut);
     if (sp > 0) {
       for (var i = 0; i < 28; i++) {
         final sd = ((i * 7919) % 97) / 97.0;
@@ -198,9 +198,9 @@ class _IntroPainter extends CustomPainter {
       final pad = aH * 0.2;
       final xm = left + aW * 0.45, ym = top + aH * 0.5;
       final xr = left + aW + pad;
-      final sol = _p(500, 900, Curves.easeOutCubic);
-      final ust = _p(1000, 800, Curves.easeOutCubic);
-      final alt = _p(1250, 800, Curves.easeOutCubic);
+      final sol = _p(500, 1150, Curves.easeOutCubic);
+      final ust = _p(1000, 1050, Curves.easeOutCubic);
+      final alt = _p(1250, 1050, Curves.easeOutCubic);
 
       void bolge(Rect r) {
         if (r.width <= 0 || r.height <= 0) return;
