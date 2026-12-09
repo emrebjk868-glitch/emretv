@@ -1,0 +1,25 @@
+/data/data/com.termux/files/home/emretv
+main
+92a75d5 Wed Dec 9 17:17:56 2026 +0300 hero alt solma (1115)
+92a75d5 hero alt solma (1115)
+7f1bcd4 icons: yedek cikarildi, gitignore
+bf8110b TV: yeni afis
+bda6bf0 tam yayilan hero ve cerceve kaldirma (1114)
+75c7314 detay izle/fragman butonlari (1113)
+5115802 detay izle/fragman butonlari (1112)
+a2f94b7 hero butonu yenilendi (1110)
+433a859 kose logosu cercevesiz ikon ve logo (1109)
+95f7153 ikon, kose logosu, animasyon yavas (1107)
+9f3a544 yeni logo: animasyon, ikon, kose logosu (1106)
+d11e58b surum kodu 1105 (yeni logo acilis)
+b59e4a7 yeni logo acilis animasyonu
+5860294 surum kodu 1104 (telefondaki 1103 ustune)
+bef8b0a assets ve icons 8ddd577 haline geri
+ce3526f imza debug.keystore'a sabitlendi
+6f54321 intro atla v2
+6704741 intro atla
+5c589e8 icons: yedek dosya cikarildi
+9561a4b TV: arama odagi, satir odagi, canlilik
+ca19f93 TV: yeni ana ekran, arama/odak, canlilik, afis
+ M tools/__pycache__/patch_android.cpython-314.pyc
+?? durum.txt
