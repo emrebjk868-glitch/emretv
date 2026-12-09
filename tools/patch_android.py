@@ -78,3 +78,16 @@ if os.environ.get('TV')=='1':
     g2=re.sub(r'applicationId\s*=?\s*"[^"]*"',r,g2,1)
     g.write_text(g2)
     print('TV id:',g)
+
+# SABIT_IMZA: release imzasini tools/debug.keystore'a sabitle
+import pathlib as _pl
+for _n, _kts in (('build.gradle', 0), ('build.gradle.kts', 1)):
+    _p = _pl.Path('android/app') / _n
+    if _p.exists():
+        _s = _p.read_text()
+        if 'tools/debug.keystore' not in _s:
+            _b = ('signingConfigs { getByName("debug") { storeFile = file("../../tools/debug.keystore"); storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android" } }\n    ' if _kts else
+                  "signingConfigs { debug { storeFile file('../../tools/debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }\n    ")
+            _s = _s.replace('buildTypes', _b + 'buildTypes', 1)
+            _p.write_text(_s)
+            print('SABIT_IMZA ok', _n)
