@@ -12,6 +12,7 @@ import 'posters.dart';
 import 'screens.dart';
 import 'store.dart';
 import 'extras.dart';
+import 'tmdb.dart';
 part 'tv_live.dart';
 part 'tv_login.dart';
 part 'tv_extra.dart';
@@ -396,51 +397,40 @@ class TvRow extends StatelessWidget {
       ]);
 }
 
+class _HeroInfo {
+  final String backdrop, plot, genre, year;
+  const _HeroInfo(
+      [this.backdrop = '', this.plot = '', this.genre = '', this.year = '']);
+}
+
 class TvHero extends StatefulWidget {
   final List<Item> items;
   final Xtream x;
-  const TvHero(this.items, this.x, {super.key});
+  final VoidCallback onReload;
+  const TvHero(this.items, this.x, {required this.onReload, super.key});
   @override
   State<TvHero> createState() => _TvHeroState();
 }
 
 class _TvHeroState extends State<TvHero> {
-  late int _idx;
+  static final Map<String, _HeroInfo> _cache = {};
+  int _idx = 0;
+  bool _focused = false;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    final len = widget.items.length;
-    _idx = len > 0 ? DateTime.now().millisecond % len : 0;
-    if (len > 1) {
-      _timer = Timer.periodic(const Duration(seconds: 6), (_) {
-        if (!mounted) return;
-        setState(() => _idx = (_idx + 1) % widget.items.length);
-      });
-    }
-  }
-
-  void _step(int d) {
-    if (widget.items.isEmpty) return;
-    setState(() {
-      _idx = (_idx + d) % widget.items.length;
-      if (_idx < 0) _idx += widget.items.length;
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 7), (_) {
+      if (mounted && !_focused) _step(1);
     });
   }
 
-  String _streamUrl(Item item) {
-    final u = Uri.encodeComponent(widget.x.user);
-    final p = Uri.encodeComponent(widget.x.pass);
-    final srv = widget.x.server;
-    if (item.kind == Kind.live) {
-      return '$srv/live/$u/$p/${item.id}.${item.ext.isEmpty ? "ts" : item.ext}';
-    }
-    return '$srv/movie/$u/$p/${item.id}.${item.ext.isEmpty ? "mp4" : item.ext}';
-  }
-
-  void _openItem(Item item) {
-    openItem(context, widget.x, item).then((_) => Refresh.tick.value++);
+  @override
+  void didUpdateWidget(covariant TvHero old) {
+    super.didUpdateWidget(old);
+    _load();
   }
 
   @override
@@ -449,135 +439,242 @@ class _TvHeroState extends State<TvHero> {
     super.dispose();
   }
 
+  Future<void> _load() async {
+    for (final item in List<Item>.of(widget.items)) {
+      if (_cache.containsKey(item.key)) continue;
+      var m = <String, String>{};
+      try {
+        m = await widget.x.info(item);
+      } catch (_) {}
+      var back = RegExp(r'https?://[^,\]\s]+')
+              .firstMatch(m['backdrop_path'] ?? '')
+              ?.group(0) ??
+          '';
+      if (back.isEmpty) {
+        try {
+          final k = await Store.tmdbKey();
+          if (k != null) back = await Tmdb(k).backdropByTitle(item.title);
+        } catch (_) {}
+      }
+      final y = RegExp(r'(19|20)\d{2}')
+              .firstMatch(m['releasedate'] ?? m['release_date'] ?? '')
+              ?.group(0) ??
+          (Extras.year(item) > 0 ? '${Extras.year(item)}' : '');
+      _cache[item.key] = _HeroInfo(
+          hiRes(back, 'w1280'),
+          m['plot'] ?? m['description'] ?? '',
+          (m['genre'] ?? '').split(RegExp(r'[,/]')).first.trim(),
+          y);
+      if (!mounted) return;
+      setState(() {});
+    }
+  }
+
+  void _step(int d) {
+    if (widget.items.isEmpty) return;
+    setState(() => _idx = (_idx + d) % widget.items.length);
+  }
+
+  Future<void> _play(Item item) async {
+    await Navigator.push(
+        context, UiX.route(PlayerScreen(widget.x.url(item), item)));
+    Refresh.tick.value++;
+  }
+
+  Future<void> _detail(Item item) async {
+    await openItem(context, widget.x, item);
+    Refresh.tick.value++;
+  }
+
+  void _showTop() => Scrollable.ensureVisible(context,
+      duration: const Duration(milliseconds: 220), alignment: 0);
+
+  Widget _button(String label, IconData icon, bool primary,
+          VoidCallback onTap) =>
+      TvTile(
+          scale: 1.05,
+          onTap: onTap,
+          onFocus: _showTop,
+          builder: (c, f) => Container(
+              padding: EdgeInsets.symmetric(
+                  horizontal: _s(c, 24), vertical: _s(c, 11)),
+              decoration: BoxDecoration(
+                  color: f
+                      ? Colors.white
+                      : primary
+                          ? _red
+                          : const Color(0x66000000),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.white30)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon,
+                    size: _s(c, 19), color: f ? Colors.black : Colors.white),
+                SizedBox(width: _s(c, 8)),
+                Text(label,
+                    style: TextStyle(
+                        color: f ? Colors.black : Colors.white,
+                        fontSize: _s(c, 15),
+                        fontWeight: FontWeight.w700)),
+              ])));
+
+  Widget _pill(String t) => Container(
+      margin: EdgeInsets.only(right: _s(context, 8)),
+      padding: EdgeInsets.symmetric(
+          horizontal: _s(context, 12), vertical: _s(context, 4)),
+      decoration: BoxDecoration(
+          color: Colors.white12,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white24)),
+      child: Text(t,
+          style: TextStyle(
+              color: Colors.white,
+              fontSize: _s(context, 12),
+              fontWeight: FontWeight.w700)));
+
+  Widget _background(Item item, _HeroInfo h) {
+    // Genis gorsel yoksa posteri esnetme: sagda tam haliyle goster
+    Widget poster() => item.icon.isEmpty
+        ? const SizedBox.expand()
+        : Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+                padding: EdgeInsets.only(right: _s(context, 90)),
+                child: Image.network(hiRes(item.icon, 'w780'),
+                    fit: BoxFit.contain,
+                    cacheWidth: 780,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => const SizedBox())));
+    if (h.backdrop.isEmpty) return SizedBox.expand(child: poster());
+    return Image.network(h.backdrop,
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        width: double.infinity,
+        height: double.infinity,
+        cacheWidth: 1280,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => poster());
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
-    final item = widget.items[_idx % widget.items.length];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(_s(context, 36), _s(context, 12), _s(context, 36), _s(context, 12)),
-      child: Container(
-        height: _s(context, 340),
-        padding: EdgeInsets.all(_s(context, 22)),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF261218), Color(0xFF131722), Color(0xFF0C0E14)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: Colors.white24),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 5,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    children: [
-                      const Text('ÖNE ÇIKAN',
-                          style: TextStyle(color: Color(0xFFFF6B6B), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
-                      const SizedBox(width: 10),
-                      Text('${(_idx % widget.items.length) + 1}/${widget.items.length}',
-                          style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                  SizedBox(height: _s(context, 8)),
-                  Text(
-                    item.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white, fontSize: _s(context, 28), fontWeight: FontWeight.w800, height: 1.15),
-                  ),
-                  if (item.rating > 0) ...[
-                    SizedBox(height: _s(context, 8)),
-                    Text('★ ${item.rating.toStringAsFixed(1)}',
-                        style: TextStyle(color: const Color(0xFFFFD166), fontSize: _s(context, 16), fontWeight: FontWeight.w700)),
-                  ],
-                  SizedBox(height: _s(context, 16)),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    children: [
-                      TvTile(
-                        scale: 1.05,
-                        onTap: () => _openItem(item),
-                        builder: (c, f) => Container(
-                          padding: EdgeInsets.symmetric(horizontal: _s(c, 22), vertical: _s(c, 11)),
-                          decoration: BoxDecoration(
-                            color: f ? _red : const Color(0xFFE53935),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: f ? _red : Colors.transparent, width: 3.5),
-                          ),
-                          child: Text('▶ İncele / İzle',
-                              style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 15), fontWeight: FontWeight.w700)),
-                        ),
-                      ),
-                      if (widget.items.length > 1) ...[
-                        TvTile(
-                          scale: 1.05,
-                          onTap: () => _step(-1),
-                          builder: (c, f) => Container(
-                            padding: EdgeInsets.symmetric(horizontal: _s(c, 14), vertical: _s(c, 11)),
-                            decoration: BoxDecoration(
-                              color: f ? _red : Colors.white12,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: f ? _red : Colors.white30, width: f ? 3.5 : 1),
-                            ),
-                            child: Text('◀ Önceki',
-                                style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
-                          ),
-                        ),
-                        TvTile(
-                          scale: 1.05,
-                          onTap: () => _step(1),
-                          builder: (c, f) => Container(
-                            padding: EdgeInsets.symmetric(horizontal: _s(c, 14), vertical: _s(c, 11)),
-                            decoration: BoxDecoration(
-                              color: f ? _red : Colors.white12,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: f ? _red : Colors.white30, width: f ? 3.5 : 1),
-                            ),
-                            child: Text('Sonraki ▶',
-                                style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w700)),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: _s(context, 22)),
-            Expanded(
-              flex: 5,
-              child: GestureDetector(
-                onTap: () => _openItem(item),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: item.icon.isEmpty
-                      ? Container(color: const Color(0xFF1F2433), child: const Center(child: Icon(Icons.movie, color: Colors.white38, size: 54)))
-                      : Image.network(
-                          item.icon,
-                          fit: BoxFit.cover,
-                          height: double.infinity,
-                          width: double.infinity,
-                          gaplessPlayback: true,
-                          cacheWidth: 1080,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: const Color(0xFF1F2433),
-                            child: const Center(child: Icon(Icons.broken_image, color: Colors.white38, size: 48)),
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final n = _idx % widget.items.length;
+    final item = widget.items[n];
+    final h = _cache[item.key] ?? const _HeroInfo();
+    final badges = Extras.badges(item);
+    return Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (v) => _focused = v,
+        child: SizedBox(
+            height: _s(context, 430),
+            child: Stack(fit: StackFit.expand, children: [
+              AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 500),
+                  child: KeyedSubtree(
+                      key: ValueKey(item.key),
+                      child: _background(item, h))),
+              const DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [
+                _bg,
+                Color(0xCC0B0B0F),
+                Color(0x000B0B0F)
+              ], stops: [
+                0,
+                0.38,
+                0.75
+              ]))),
+              const DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x000B0B0F), _bg],
+                          stops: [0.7, 1]))),
+              Positioned(
+                  left: _s(context, 40),
+                  top: _s(context, 56),
+                  width: _s(context, 560),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('YENİ EKLENEN FİLMLER',
+                            style: TextStyle(
+                                color: const Color(0xFFFF6B6B),
+                                fontSize: _s(context, 13),
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1)),
+                        SizedBox(height: _s(context, 8)),
+                        Text(item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: _s(context, 38),
+                                fontWeight: FontWeight.w900,
+                                height: 1.1)),
+                        SizedBox(height: _s(context, 12)),
+                        Row(children: [
+                          if (h.year.isNotEmpty) _pill(h.year),
+                          if (h.genre.isNotEmpty) _pill(h.genre),
+                          if (item.score > 0)
+                            _pill('★ ${item.score.toStringAsFixed(1)}'),
+                          if (badges.isNotEmpty) _pill(badges.first),
+                        ]),
+                        SizedBox(height: _s(context, 12)),
+                        SizedBox(
+                            height: _s(context, 46),
+                            child: Text(h.plot,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: _s(context, 15)))),
+                        SizedBox(height: _s(context, 16)),
+                        Row(children: [
+                          _button('Şimdi izle', Icons.play_arrow_rounded, true,
+                              () => _play(item)),
+                          SizedBox(width: _s(context, 14)),
+                          Focus(
+                              canRequestFocus: false,
+                              skipTraversal: true,
+                              onKeyEvent: (node, e) {
+                                if (e is KeyDownEvent &&
+                                    e.logicalKey ==
+                                        LogicalKeyboardKey.arrowRight) {
+                                  _step(1);
+                                  return KeyEventResult.handled;
+                                }
+                                return KeyEventResult.ignored;
+                              },
+                              child: _button('Daha fazla bilgi',
+                                  Icons.info_outline_rounded, false,
+                                  () => _detail(item))),
+                        ]),
+                      ])),
+              Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: _s(context, 12),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < widget.items.length; i++)
+                          Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              width: _s(context, i == n ? 28 : 8),
+                              height: _s(context, 8),
+                              decoration: BoxDecoration(
+                                  color: i == n ? _red : Colors.white30,
+                                  borderRadius: BorderRadius.circular(8)))
+                      ])),
+              Positioned(
+                  right: _s(context, 32),
+                  top: _s(context, 22),
+                  child: _button('Güncelle', Icons.refresh_rounded, false,
+                      widget.onReload)),
+            ])));
   }
 }
 
@@ -616,37 +713,6 @@ class _TvHomePageState extends State<TvHomePage> {
       cacheExtent: 3000,
       padding: const EdgeInsets.only(bottom: 40),
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(_s(context, 40), _s(context, 18), _s(context, 40), _s(context, 4)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Güncel İçerikler',
-                  style: TextStyle(color: Colors.white, fontSize: _s(context, 20), fontWeight: FontWeight.w700)),
-              TvTile(
-                scale: 1.05,
-                onTap: _reload,
-                builder: (c, f) => Container(
-                  padding: EdgeInsets.symmetric(horizontal: _s(c, 16), vertical: _s(c, 8)),
-                  decoration: BoxDecoration(
-                    color: f ? _red : const Color(0xFF1E1E28),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: f ? _red : Colors.white24),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.refresh_rounded, size: _s(c, 18), color: f ? Colors.white : Colors.white),
-                      const SizedBox(width: 6),
-                      Text('Güncelle',
-                          style: TextStyle(color: f ? Colors.white : Colors.white, fontSize: _s(c, 14), fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         FutureBuilder<List<List<Item>>>(
           future: d.both,
           builder: (c, s) {
@@ -666,7 +732,13 @@ class _TvHomePageState extends State<TvHomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (top.isNotEmpty || newMovies.isNotEmpty)
-  TvHero(top.isNotEmpty ? top.take(10).toList() : newMovies.take(10).toList(), d.x),
+  TvHero(
+                      (top.isNotEmpty ? top : newMovies)
+                          .where((m) => m.icon.isNotEmpty)
+                          .take(10)
+                          .toList(),
+                      d.x,
+                      onReload: _reload),
                 if (Store.recent().where((i) => i.kind != Kind.live).isNotEmpty)
                   TvWideRow(
                       'İzlemeye devam et',

@@ -182,3 +182,7 @@ class Xtream {
     }
   }
 }
+
+/// TMDB resim adresini istenen boyuta cevirir.
+String hiRes(String url, [String size = 'w500']) => url.replaceFirstMapped(
+    RegExp(r'(image\.tmdb\.org/t/p/)[^/]+/'), (m) => '${m[1]}$size/');

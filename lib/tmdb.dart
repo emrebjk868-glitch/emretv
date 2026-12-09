@@ -82,6 +82,15 @@ class Tmdb {
     return null;
   }
 
+  Future<String> backdropByTitle(String title) async {
+    final j = await _get('search/movie', {'query': title});
+    for (final e in (j['results'] as List)) {
+      final b = e['backdrop_path'];
+      if (b != null) return 'https://image.tmdb.org/t/p/w1280$b';
+    }
+    return '';
+  }
+
   Future<String?> logoByTitle(String title, bool tv) async {
     final q = title.replaceAll(RegExp(r'\(\d{4}\)'), '').trim();
     final j = await _get(tv ? 'search/tv' : 'search/movie', {'query': q});
