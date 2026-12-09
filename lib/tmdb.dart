@@ -11,7 +11,7 @@ class TItem {
       [this.orig = '']);
   String get year => date.length >= 4 ? date.substring(0, 4) : '';
   String get posterUrl =>
-      poster.isEmpty ? '' : 'https://image.tmdb.org/t/p/w342$poster';
+      poster.isEmpty ? '' : 'https://image.tmdb.org/t/p/w500$poster';
 }
 
 class Tmdb {
@@ -64,6 +64,22 @@ class Tmdb {
     return out;
   }
 
+  /// Dizinin IMDb id'si (yoksa bos)
+  Future<String> imdbOfTv(int id) async {
+    final j = await _get('tv/$id/external_ids');
+    return (j['imdb_id'] ?? '').toString();
+  }
+
+  /// Genis arka plan gorseli (yoksa bos)
+  Future<String> backdropByTitle(String title) async {
+    final j = await _get('search/movie', {'query': title});
+    for (final e in (j['results'] as List)) {
+      final b = e['backdrop_path'];
+      if (b != null) return 'https://image.tmdb.org/t/p/w1280$b';
+    }
+    return '';
+  }
+
   /// YouTube fragman linki (yoksa null)
   Future<String?> trailer(int id, bool tv) async {
     for (final lang in ['tr-TR', 'en-US']) {
@@ -80,38 +96,6 @@ class Tmdb {
       }
     }
     return null;
-  }
-
-  Future<String> backdropByTitle(String title) async {
-    final j = await _get('search/movie', {'query': title});
-    for (final e in (j['results'] as List)) {
-      final b = e['backdrop_path'];
-      if (b != null) return 'https://image.tmdb.org/t/p/w1280$b';
-    }
-    return '';
-  }
-
-  Future<String?> logoByTitle(String title, bool tv) async {
-    final q = title.replaceAll(RegExp(r'\(\d{4}\)'), '').trim();
-    final j = await _get(tv ? 'search/tv' : 'search/movie', {'query': q});
-    final l = j['results'] as List;
-    if (l.isEmpty) return null;
-    final id = l.first['id'];
-    final im = await _get('${tv ? 'tv' : 'movie'}/$id/images',
-        {'include_image_language': 'tr,en,null'}, 'en-US');
-    final logos = ((im['logos'] as List?) ?? const [])
-        .where((e) => !'${e['file_path']}'.toLowerCase().endsWith('.svg'))
-        .toList();
-    if (logos.isEmpty) return null;
-    for (final lang in ['tr', 'en', null]) {
-      final c = logos.where((e) => e['iso_639_1'] == lang).toList();
-      if (c.isNotEmpty) {
-        c.sort((a, b) => ((b['vote_average'] ?? 0) as num)
-            .compareTo((a['vote_average'] ?? 0) as num));
-        return 'https://image.tmdb.org/t/p/w500${c.first['file_path']}';
-      }
-    }
-    return 'https://image.tmdb.org/t/p/w500${logos.first['file_path']}';
   }
 
   Future<String?> trailerByTitle(String title, bool tv) async {
