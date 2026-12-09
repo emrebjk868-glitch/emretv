@@ -27,7 +27,6 @@ class TvWideRow extends StatelessWidget {
           height: ch + _s(context, 44),
           child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              cacheExtent: _s(context, 700),
               padding: EdgeInsets.symmetric(
                   horizontal: _s(context, 40), vertical: _s(context, 14)),
               itemCount: items.length,
@@ -40,9 +39,6 @@ class TvWideRow extends StatelessWidget {
                         width: cw,
                         child: TvTile(
                             scale: 1.06,
-                            onFocus: () => Scrollable.ensureVisible(c,
-                                duration: const Duration(milliseconds: 180),
-                                alignment: 0.5),
                             onTap: () async {
                               await openItem(context, x, it);
                               Refresh.tick.value++;

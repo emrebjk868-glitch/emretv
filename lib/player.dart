@@ -276,6 +276,8 @@ class _PlayerState extends State<PlayerScreen> {
                 ['interpolation', 'no'],
                 ['video-sync', 'audio'],
                 ['framedrop', 'vo'],
+                ['vd-lavc-skiploopfilter', 'nonref'],
+                ['vd-lavc-fast', 'yes'],
                 ['cache', 'yes'],
                 ['cache-secs', '40'],
                 ['demuxer-max-bytes', '96MiB'],
@@ -559,7 +561,6 @@ class _PlayerState extends State<PlayerScreen> {
                 key: ValueKey(fit),
                 controller: controller,
                 fit: fits[fit],
-                filterQuality: FilterQuality.medium,
               ),
             ),
             Positioned(
