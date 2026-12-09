@@ -288,11 +288,56 @@ class _NewState extends State<NewScreen> {
                                   style:
                                       const TextStyle(color: Colors.white70)),
                               const SizedBox(height: 8),
-                              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE53935), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
-                                  onPressed: () => open(i),
-                                  icon: const Icon(Icons.play_arrow),
-                                  label: const Text('İncele ve izle')),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(30),
+                                    gradient: const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [Color(0xFFFF4A3D), Color(0xFFB3000F)]),
+                                    border: Border.all(color: const Color(0x66FFFFFF), width: 1),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                          color: Color(0x99E50914),
+                                          blurRadius: 22,
+                                          spreadRadius: 1,
+                                          offset: Offset(0, 4))
+                                    ],
+                                  ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(30),
+                                      onTap: () => open(i),
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
+                                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                          Container(
+                                            width: 38,
+                                            height: 38,
+                                            decoration: const BoxDecoration(
+                                                color: Colors.white, shape: BoxShape.circle),
+                                            child: const Icon(Icons.play_arrow_rounded,
+                                                color: Color(0xFFB3000F), size: 28),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          const Text('İncele ve izle',
+                                              style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 0.3)),
+                                          const SizedBox(width: 6),
+                                          const Icon(Icons.chevron_right_rounded,
+                                              color: Colors.white70, size: 22),
+                                        ]),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ])),
                   ])))));
 
