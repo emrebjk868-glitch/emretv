@@ -24,3 +24,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/splash_ok.png
+    - assets/splash_yazi.png
