@@ -14,10 +14,12 @@ class IntroSvc {
   static final _ep = RegExp(r'[Ss](\d{1,2})\s*[Ee](\d{1,3})');
 
   /// "Teskilat - S07E12 - 12. Bolum" -> (dizi, sezon, bolum)
-  static ({String show, int s, int e})? parse(Item it) {
+  static ({String show, int s, int e})? parse(Item it, [String? series]) {
     final m = _ep.firstMatch(it.name);
     if (m == null) return null;
-    var show = it.name.substring(0, m.start).replaceAll(RegExp(r'[-|\s]+$'), '').trim();
+    var show = (series != null && series.trim().isNotEmpty)
+        ? series.trim()
+        : it.name.substring(0, m.start).replaceAll(RegExp(r'[-|\s]+$'), '').trim();
     if (show.isEmpty) return null;
     return (show: show, s: int.parse(m.group(1)!), e: int.parse(m.group(2)!));
   }
@@ -25,14 +27,14 @@ class IntroSvc {
   static String _seriesKey(String show) => show.toLowerCase();
 
   /// Kullanici ayari (sn): diziye ozel, yoksa genel, yoksa 85
-  static int fallbackSec(Item it) {
-    final p = parse(it);
+  static int fallbackSec(Item it, [String? series]) {
+    final p = parse(it, series);
     final per = p == null ? null : Store.prefs.getInt('intro_sn_${_seriesKey(p.show)}');
     return per ?? Store.prefs.getInt('intro_sn') ?? 85;
   }
 
-  static Future<void> saveSec(Item it, int sec) async {
-    final p = parse(it);
+  static Future<void> saveSec(Item it, int sec, [String? series]) async {
+    final p = parse(it, series);
     if (p != null) {
       await Store.prefs.setInt('intro_sn_${_seriesKey(p.show)}', sec);
     } else {
@@ -41,8 +43,9 @@ class IntroSvc {
   }
 
   /// Topluluk veritabanindan (SkipDB) gercek intro zamani. Bulamazsa null.
-  static Future<IntroInfo?> lookup(Item it, int durationSec) async {
-    final p = parse(it);
+  static Future<IntroInfo?> lookup(Item it, int durationSec,
+      [String? series]) async {
+    final p = parse(it, series);
     if (p == null) return null;
     try {
       final ck = 'intro_${_seriesKey(p.show)}_${p.s}_${p.e}';
