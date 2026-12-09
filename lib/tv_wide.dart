@@ -26,6 +26,7 @@ class TvWideRow extends StatelessWidget {
       TvRowCatcher(child: SizedBox(
           height: ch + _s(context, 56),
           child: ListView.builder(
+              cacheExtent: _s(context, 700),
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(
                   horizontal: _s(context, 40), vertical: _s(context, 14)),
@@ -124,12 +125,7 @@ class _TvRowCatcherState extends State<TvRowCatcher> {
 
   @override
   Widget build(BuildContext context) => Focus(
-      focusNode: node,
-      onFocusChange: (v) {
-        if (!v) return;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && node.hasPrimaryFocus) node.nextFocus();
-        });
-      },
+      canRequestFocus: false,
+      skipTraversal: true,
       child: widget.child);
 }

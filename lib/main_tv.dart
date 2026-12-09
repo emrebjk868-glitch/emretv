@@ -232,8 +232,10 @@ class TvTile extends StatefulWidget {
   final VoidCallback? onFocus;
   final bool autofocus;
   final double scale;
+  final FocusNode? focusNode;
   const TvTile(
       {super.key,
+      this.focusNode,
       required this.builder,
       required this.onTap,
       this.onFocus,
@@ -248,6 +250,7 @@ class _TvTileState extends State<TvTile> {
 
   @override
   Widget build(BuildContext context) => Focus(
+        focusNode: widget.focusNode,
         autofocus: widget.autofocus,
         onFocusChange: (v) {
           if (!mounted) return;
@@ -275,12 +278,14 @@ class TvPoster extends StatelessWidget {
   final Item item;
   final Xtream x;
   final double? w;
-  const TvPoster(this.item, this.x, {this.w, super.key});
+  final FocusNode? focusNode;
+  const TvPoster(this.item, this.x, {this.w, this.focusNode, super.key});
 
   @override
   Widget build(BuildContext context) => SizedBox(
       width: w ?? _s(context, 150),
       child: TvTile(
+          focusNode: focusNode,
           onTap: () async {
             await openItem(context, x, item);
             Refresh.tick.value++;
@@ -387,6 +392,7 @@ class TvRow extends StatelessWidget {
         TvRowCatcher(child: SizedBox(
             height: _s(context, 150) * 1.5 + _s(context, 82),
             child: ListView.builder(
+                cacheExtent: _s(context, 600),
                 scrollDirection: Axis.horizontal,
                 padding: EdgeInsets.symmetric(
                     horizontal: _s(context, 40), vertical: _s(context, 14)),
@@ -910,9 +916,35 @@ class _TvSearchState extends State<TvSearch> {
   Timer? t;
   List<Item> res = [];
   bool busy = false;
+  final first = FocusNode(debugLabel: 'tv-search-first');
+  late final field = FocusNode(onKeyEvent: (n, e) {
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.arrowDown) {
+      return KeyEventResult.ignored;
+    }
+    if (!busy && res.isNotEmpty && first.parent != null) {
+      first.requestFocus();
+    } else {
+      n.focusInDirection(TraversalDirection.down);
+    }
+    return KeyEventResult.handled;
+  });
+
+  Future<void> _submit(String v) async {
+    t?.cancel();
+    await _run(v);
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && res.isNotEmpty && first.parent != null) {
+        first.requestFocus();
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
 
   @override
   void dispose() {
+    first.dispose();
+    field.dispose();
     t?.cancel();
     c.dispose();
     super.dispose();
@@ -953,6 +985,7 @@ class _TvSearchState extends State<TvSearch> {
             padding: EdgeInsets.fromLTRB(_s(context, 40), _s(context, 28),
                 _s(context, 40), _s(context, 12)),
             child: TextField(
+                focusNode: field,
                 controller: c,
                 style: TextStyle(fontSize: _s(context, 20)),
                 textInputAction: TextInputAction.search,
@@ -960,7 +993,9 @@ class _TvSearchState extends State<TvSearch> {
                   t?.cancel();
                   t = Timer(const Duration(milliseconds: 130), () => _run(v));
                 },
-                onSubmitted: _run,
+                onEditingComplete: () =>
+                    SystemChannels.textInput.invokeMethod('TextInput.hide'),
+                onSubmitted: _submit,
                 decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.search_rounded),
                     hintText: 'Film, dizi veya kanal ara (OK ile klavyeyi aç)',
@@ -995,6 +1030,7 @@ class _TvSearchState extends State<TvSearch> {
                             childAspectRatio: 190 / (190 * 1.5 + 52)),
                         itemCount: res.length,
                         itemBuilder: (ctx, i) => TvPoster(res[i], widget.d.x,
+                            focusNode: i == 0 ? first : null,
                             w: double.infinity))),
       ]);
 }
