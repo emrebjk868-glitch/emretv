@@ -23,8 +23,8 @@ class TvWideRow extends StatelessWidget {
                     fontSize: _s(context, 22),
                     fontWeight: FontWeight.w700)),
           ])),
-      SizedBox(
-          height: ch + _s(context, 44),
+      TvRowCatcher(child: SizedBox(
+          height: ch + _s(context, 56),
           child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(
@@ -74,7 +74,7 @@ class TvWideRow extends StatelessWidget {
                                                                 .play_circle_fill_rounded,
                                                             size: _s(c2, 46),
                                                             color: f
-                                                                ? Colors.white
+                                                                ? _red
                                                                 : Colors
                                                                     .white54)),
                                                     if (pr > 0)
@@ -100,7 +100,36 @@ class TvWideRow extends StatelessWidget {
                                               fontWeight: FontWeight.w600,
                                               fontSize: _s(c2, 14))),
                                     ]))));
-              })),
+              }))),
     ]);
   }
+}
+
+
+// Satir yakalayici: asagi/yukari basinca satirin ilk kartina iner (satir atlamaz)
+class TvRowCatcher extends StatefulWidget {
+  final Widget child;
+  const TvRowCatcher({required this.child, super.key});
+  @override
+  State<TvRowCatcher> createState() => _TvRowCatcherState();
+}
+
+class _TvRowCatcherState extends State<TvRowCatcher> {
+  final node = FocusNode(debugLabel: 'tvrow');
+  @override
+  void dispose() {
+    node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+      focusNode: node,
+      onFocusChange: (v) {
+        if (!v) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && node.hasPrimaryFocus) node.nextFocus();
+        });
+      },
+      child: widget.child);
 }

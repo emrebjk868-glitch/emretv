@@ -1,3 +1,4 @@
+import 'skeleton.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -375,7 +376,7 @@ class _LoaderState<T> extends State<Loader<T>> {
       future: f,
       builder: (c, s) {
         if (s.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const SkeletonGrid();
         }
         if (s.hasError) {
           return Center(
@@ -662,7 +663,7 @@ class FancyNav extends StatelessWidget {
   Widget _cell(int i, double t) {
     // Yeni: seçili değilken altın sarısı (dikkat çeker), seçiliyken koyu
     final on = Color(_soft[i]);
-    final off = on.withOpacity(0.72);
+    
     return Focus(
       onKeyEvent: (n, e) {
         if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.select) { onTap(i); return KeyEventResult.handled; }
@@ -670,6 +671,7 @@ class FancyNav extends StatelessWidget {
       },
       child: Builder(builder: (ctx) {
         final f = Focus.of(ctx).hasFocus;
+      final off = Theme.of(ctx).colorScheme.onSurfaceVariant;
         return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onTap(i),
@@ -685,7 +687,7 @@ class FancyNav extends StatelessWidget {
                 child: Icon(items[i].$1,
                     size: 24,
                     color: Color.lerp(off, on, t),
-                    shadows: i == 0 && t < 1
+                    shadows: false
                         ? const [Shadow(color: Color(0x66D79A5B), blurRadius: 8)]
                         : null)),
             const SizedBox(height: 3),
