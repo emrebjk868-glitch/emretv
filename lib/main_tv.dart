@@ -352,7 +352,7 @@ class TvRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      TvRowNav(hasHead: onAll != null, builder: (context, head) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
             padding: EdgeInsets.fromLTRB(
                 _s(context, 40), _s(context, 22), 0, 0),
@@ -367,6 +367,7 @@ class TvRow extends StatelessWidget {
               if (onAll != null) ...[
                 const SizedBox(width: 18),
                 TvTile(
+                    focusNode: head,
                     scale: 1.06,
                     onTap: onAll!,
                     builder: (c, f) => Container(
@@ -400,7 +401,7 @@ class TvRow extends StatelessWidget {
                 itemBuilder: (c, i) => Padding(
                     padding: const EdgeInsets.only(right: 18),
                     child: TvPoster(items[i], x))))),
-      ]);
+      ]));
 }
 
 class _HeroInfo {
@@ -739,9 +740,9 @@ class _TvHomePageState extends State<TvHomePage> {
               children: [
                 if (top.isNotEmpty || newMovies.isNotEmpty)
   TvHero(
-                      (top.isNotEmpty ? top : newMovies)
+                      (newMovies.isNotEmpty ? newMovies : top)
                           .where((m) => m.icon.isNotEmpty)
-                          .take(10)
+                          .take(5)
                           .toList(),
                       d.x,
                       onReload: _reload),
