@@ -84,12 +84,12 @@ class _IntroPainter extends CustomPainter {
 
   static const _rayCols = [
     Color(0xFFE50914),
-    Color(0xFFFF6A00),
-    Color(0xFFFFB300),
-    Color(0xFFE91E63),
-    Color(0xFF8E24AA),
-    Color(0xFF3949AB),
-    Color(0xFF00ACC1),
+    Color(0xFFFF2A2A),
+    Color(0xFFC9C9C9),
+    Color(0xFFB00010),
+    Color(0xFFFFFFFF),
+    Color(0xFFFF5A5A),
+    Color(0xFF8A8A8A),
   ];
 
   double _p(int start, int dur, [Curve cv = Curves.linear]) =>
@@ -146,7 +146,7 @@ class _IntroPainter extends CustomPainter {
     }
 
     // kamera okun sol seridine dalar
-    final px = left + aW * 0.14, py = top + aH * 0.5;
+    final px = left + aW * 0.53, py = top + aH * 0.5;
     canvas.save();
     canvas.translate(px + (cx - px) * _p(4300, 1000, Curves.easeInCubic),
         py + (cy - py) * _p(4300, 1000, Curves.easeInCubic));
@@ -186,20 +186,16 @@ class _IntroPainter extends CustomPainter {
         canvas.restore();
       }
 
-      final sol = _p(500, 800, Curves.easeOutCubic);
-      final ust = _p(1000, 700, Curves.easeOutCubic);
-      final alt = _p(1220, 700, Curves.easeOutCubic);
-      if (alt >= 1) {
+      final dalga = _p(500, 1500, Curves.easeOutCubic);
+      if (dalga >= 1) {
         ciz();
-      } else {
-        final c = o(0.41, 0.47);
+      } else if (dalga > 0) {
         final pad = aH * 0.2;
-        kenar([c, o(-0.2, -0.2), o(-0.2, 1.2)],
-            Rect.fromLTRB(left - pad, top - pad, left + aW, top - pad + (aH + 2 * pad) * sol));
-        kenar([c, o(-0.2, -0.2), o(1.2, -0.2), o(1.2, 0.53), o(1.0, 0.53)],
-            Rect.fromLTRB(left - pad, top - pad, left - pad + (aW + 2 * pad) * ust, top + aH));
-        kenar([c, o(1.0, 0.53), o(1.2, 0.53), o(1.2, 1.2), o(-0.2, 1.2)],
-            Rect.fromLTRB(left + aW + pad - (aW + 2 * pad) * alt, top, left + aW + pad, top + aH + pad));
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(left - pad, top - pad,
+            left - pad + (aW + 2 * pad) * dalga, top + aH + pad));
+        ciz();
+        canvas.restore();
       }
     }
 
