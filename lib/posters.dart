@@ -200,7 +200,7 @@ class _NewState extends State<NewScreen> {
     heroCount = l.length;
     return Column(children: [
       SizedBox(
-          height: 380,
+          height: 470,
           child: PageView.builder(
               controller: pc,
               itemCount: l.length,
@@ -251,47 +251,49 @@ class _NewState extends State<NewScreen> {
     if (mounted) setState(() {});
   }
 
-  Widget hero(Item i) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      child: InkWell(
-          onTap: () => open(i),
-          child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: SizedBox(
-                  height: 380,
-                  width: double.infinity,
-                  child: Stack(fit: StackFit.expand, children: [
-                    Image.network(i.icon,
-                        fit: BoxFit.cover,
-                        alignment: Alignment.topCenter,
-                        errorBuilder: (_, __, ___) =>
-                            const ColoredBox(color: Color(0xFF1A1C24))),
-                    const DecoratedBox(
-                        decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                                begin: Alignment.center,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.transparent, Colors.black]))),
-                    Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 16,
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(i.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.bold)),
-                              Text(i.details,
-                                  style:
-                                      const TextStyle(color: Colors.white70)),
-                              const SizedBox(height: 8),
-                              heroBtn(onTap: () => open(i)),
-                            ])),
-                  ])))));
+  Widget hero(Item i) => InkWell(
+    onTap: () => open(i),
+    child: SizedBox(
+      height: 470,
+      width: double.infinity,
+      child: Stack(fit: StackFit.expand, children: [
+        Image.network(
+            i.icon.replaceFirst(RegExp(r'/t/p/w\d+/'), '/t/p/w780/'),
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            errorBuilder: (_, __, ___) =>
+                const ColoredBox(color: Color(0xFF1A1C24))),
+        const DecoratedBox(
+            decoration: BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0.0, 0.22, 0.5, 1.0],
+                    colors: [
+              Color(0xB3000000),
+              Color(0x00000000),
+              Color(0x00000000),
+              Color(0xFF0B0406)
+            ]))),
+        Positioned(
+            left: 16,
+            right: 16,
+            bottom: 28,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(i.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 26, fontWeight: FontWeight.bold)),
+                  Text(i.details,
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 10),
+                  heroBtn(onTap: () => open(i)),
+                ])),
+      ]),
+    ));
 
   Widget strip(List<Item> l, {bool removable = false, bool big = false}) => SizedBox(
       height: big ? 262 : 210,
@@ -340,10 +342,7 @@ class _NewState extends State<NewScreen> {
   Widget section(String t, Widget child, {Widget? action}) => Container(
       margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
       padding: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white10)),
+      decoration: BoxDecoration(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Expanded(child: title(t)), if (action != null) action]),
         child,
@@ -370,7 +369,7 @@ class _NewState extends State<NewScreen> {
           refreshAll();
           await Future.delayed(const Duration(milliseconds: 800));
         },
-        child: ListView(children: [
+        child: ListView(padding: EdgeInsets.zero, children: [
       FutureBuilder<List<Item>>(
           future: movies,
           builder: (_, s) {

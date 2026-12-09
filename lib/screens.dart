@@ -267,7 +267,8 @@ class _HomeState extends State<HomeScreen> {
                 end: Alignment.bottomCenter,
                 colors: [Color(0xFF45090F), Color(0xFF160709), Colors.black])),
         child: Scaffold(
-          backgroundColor: Colors.transparent,
+          extendBodyBehindAppBar: tab == 0,
+backgroundColor: Colors.transparent,
           appBar: AppBar(
               backgroundColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
