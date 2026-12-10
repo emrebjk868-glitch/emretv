@@ -894,11 +894,15 @@ class _TvHudOverlay extends StatelessWidget {
                       .toDouble();
                   return Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
+                        horizontal: 18, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.76),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white24),
+                      gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xE0140609), Color(0xE0260A10)]),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0x40FF3B30)),
+        boxShadow: const [BoxShadow(color: Color(0x33E50914), blurRadius: 18)],
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -906,12 +910,14 @@ class _TvHudOverlay extends StatelessWidget {
                         if (!live)
                           SliderTheme(
                             data: SliderTheme.of(context).copyWith(
-                              trackHeight: 4,
+                              trackHeight: 3,
                               activeTrackColor: const Color(0xFFE53935),
                               inactiveTrackColor: Colors.white24,
                               thumbColor: Colors.white,
                               thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 7),
+                                  enabledThumbRadius: 6.5),
+          overlayColor: const Color(0x33E50914),
+          overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                             ),
                             child: Slider(
                               value: curMs.clamp(0.0, maxMs),
@@ -938,16 +944,26 @@ class _TvHudOverlay extends StatelessWidget {
                                       color: Colors.redAccent,
                                       fontWeight: FontWeight.bold))
                             else
-                              Text(
-                                '${_fmt(pos)} / ${_fmt(dur)}',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600),
-                              ),
+                              Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: _fmt(pos),
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w700)),
+              TextSpan(
+                  text: ' / ${_fmt(dur)}',
+                  style: const TextStyle(color: Colors.white54)),
+            ]),
+            style: const TextStyle(fontSize: 13)),
                             const Spacer(),
                             TextButton(
-                                onPressed: onSpeed,
+              style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFFF6A5E),
+                  backgroundColor: const Color(0x1FFF3B30),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(46, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 12)),
+              onPressed: onSpeed,
                                 child: Text('${speed}x')),
                             IconButton(
                               tooltip: 'Uyku zamanlayıcısı',

@@ -24,6 +24,15 @@ class EmreApp extends StatelessWidget {
       title: 'EmreTV',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        snackBarTheme: const SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: Color(0xF01B0A10),
+            elevation: 0,
+            insetPadding: EdgeInsets.fromLTRB(60, 0, 60, 24),
+            contentTextStyle: TextStyle(color: Colors.white, fontSize: 14),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(18)),
+                side: BorderSide(color: Color(0x33FFFFFF)))),
           useMaterial3: true,
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
