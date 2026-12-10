@@ -1,0 +1,30 @@
+import os,sys,shutil,time
+L=os.path.expanduser(sys.argv[1] if len(sys.argv)>1 else '~/emretv/lib')
+ts=time.strftime('%Y%m%d_%H%M%S')
+def rd(n): return open(os.path.join(L,n),encoding='utf-8').read()
+def wr(n,s):
+    p=os.path.join(L,n); shutil.copy(p,p+'.yedek_hiz_'+ts)
+    open(p,'w',encoding='utf-8').write(s)
+def sub(s,a,b):
+    assert s.count(a)==1,('bulunamadi/cok',a[:60],s.count(a))
+    return s.replace(a,b)
+m=rd('main_tv.dart')
+# TvTile: onFocus calissin, basili tut (onLong), RepaintBoundary, hafif golge
+m=sub(m,"  final VoidCallback? onFocus;\n  final bool autofocus;","  final VoidCallback? onFocus;\n  final VoidCallback? onLong;\n  final bool autofocus;")
+m=sub(m,"      this.autofocus = false,\n      this.scale = 1.08});","      this.autofocus = false,\n      this.onLong,\n      this.scale = 1.08});")
+m=sub(m,"class _TvTileState extends State<TvTile> {\n  bool f = false;\n","class _TvTileState extends State<TvTile> {\n  bool f = false;\n  bool _lg = false;\n  bool _sel(LogicalKeyboardKey k) =>\n      k == LogicalKeyboardKey.select ||\n      k == LogicalKeyboardKey.enter ||\n      k == LogicalKeyboardKey.numpadEnter ||\n      k == LogicalKeyboardKey.gameButtonA;\n")
+m=sub(m,"          setState(() => f = v);","          setState(() => f = v);\n          if (v) widget.onFocus?.call();")
+m=sub(m,"        onKeyEvent: (n, e) {\n          if (e is KeyDownEvent &&","        onKeyEvent: (n, e) {\n          if (widget.onLong != null && _sel(e.logicalKey)) {\n            if (e is KeyDownEvent) {\n              _lg = false;\n            } else if (e is KeyRepeatEvent) {\n              if (!_lg) {\n                _lg = true;\n                widget.onLong!();\n              }\n            } else if (e is KeyUpEvent && !_lg) {\n              widget.onTap();\n            }\n            return KeyEventResult.handled;\n          }\n          if (e is KeyDownEvent &&")
+m=sub(m,"blurRadius: 20, spreadRadius: 1","blurRadius: 14, spreadRadius: 1")
+m=sub(m,"        child: GestureDetector(\n            onTap: widget.onTap,\n            child: AnimatedScale(","        child: RepaintBoundary(child: GestureDetector(\n            onTap: widget.onTap,\n            child: AnimatedScale(")
+m=sub(m,"child: widget.builder(context, f)))),\n      );","child: widget.builder(context, f))))),\n      );")
+# hiz: poster decode boyutu ve gorsel onbellek
+m=sub(m,"      fit: BoxFit.cover,\n      cacheWidth: 600,","      fit: BoxFit.cover,\n      cacheWidth: 400,")
+m=sub(m,"  UiX.tv = true;\n","  UiX.tv = true;\n  PaintingBinding.instance.imageCache.maximumSizeBytes = 160 << 20;\n  PaintingBinding.instance.imageCache.maximumSize = 500;\n")
+wr('main_tv.dart',m)
+w=rd('tv_wide.dart')
+w=sub(w,"TvRowNav(builder: (c0, _) =>","TvRowNav(hasHead: true, builder: (c0, head) =>")
+w=sub(w,"          ])),\n      TvRowCatcher(child: SizedBox(\n          height: ch","            const SizedBox(width: 18),\n            TvTile(\n                focusNode: head,\n                scale: 1.06,\n                onTap: () async {\n                  await Store.clearRecent();\n                  Refresh.tick.value++;\n                },\n                builder: (c, f) => Container(\n                    padding: EdgeInsets.symmetric(\n                        horizontal: _s(c, 14), vertical: _s(c, 5)),\n                    decoration: BoxDecoration(\n                        color: f ? _red : const Color(0xFF1E1E28),\n                        borderRadius: BorderRadius.circular(20),\n                        border: Border.all(color: f ? _red : Colors.white24)),\n                    child: Text('Tümünü sil',\n                        style: TextStyle(\n                            color: Colors.white,\n                            fontSize: _s(c, 14),\n                            fontWeight: FontWeight.w700)))),\n            const SizedBox(width: 14),\n            Text('Tek tek silmek için OK\\'a basılı tut',\n                style: TextStyle(color: Colors.white38, fontSize: _s(context, 12))),\n          ])),\n      TvRowCatcher(child: SizedBox(\n          height: ch")
+w=sub(w,"                        child: TvTile(\n                            scale: 1.06,\n                            onTap: () async {","                        child: TvTile(\n                            scale: 1.06,\n                            onLong: () async {\n                              await Store.removeRecent(it);\n                              Refresh.tick.value++;\n                            },\n                            onTap: () async {")
+wr('tv_wide.dart',w)
+print('TAMAM')

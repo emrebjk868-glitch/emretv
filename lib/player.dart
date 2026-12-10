@@ -344,17 +344,26 @@ class _PlayerState extends State<PlayerScreen> {
     return false;
   };
 
-  void _tvOptions() {
+  void _tvOptions({bool focusPic = false}) {
     showModalBottomSheet(
         context: context,
         backgroundColor: const Color(0xFF14141C),
         builder: (c) => FocusScope(
             autofocus: true,
             child: ListView(shrinkWrap: true, children: [
-              ListTile(autofocus: true, leading: const Icon(Icons.speed), title: Text('Hız: ${speed}x'),
+              ListTile(autofocus: !focusPic, leading: const Icon(Icons.speed), title: Text('Hız: ${speed}x'),
                   onTap: () { Navigator.pop(c); speedMenu(); }),
               ListTile(leading: const Icon(Icons.aspect_ratio), title: Text('Görüntü: ${fitNames[fit]}'),
                   onTap: () { Navigator.pop(c); nextFit(); }),
+              ListTile(autofocus: focusPic, leading: const Icon(Icons.palette),
+                  title: Text('Renk canlılığı: ${tvPicNames[pic]}'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    nextPic();
+                    Future.delayed(const Duration(milliseconds: 200), () {
+                      if (mounted) _tvOptions(focusPic: true);
+                    });
+                  }),
               ListTile(leading: const Icon(Icons.subtitles), title: const Text('Ses / Altyazı'),
                   onTap: () { Navigator.pop(c); tracks(); }),
               if (!live)
@@ -372,6 +381,13 @@ class _PlayerState extends State<PlayerScreen> {
   static const fits = [BoxFit.contain, BoxFit.cover, BoxFit.fill];
   static const fitNames = ['Sığdır', 'Kapla', 'Uzat'];
   int fit = (Store.prefs.getInt('fit') ?? 1).clamp(0, 2).toInt();
+  int pic = tvPicGet();
+
+  void nextPic() {
+    setState(() => pic = (pic + 1) % tvPicNames.length);
+    Store.prefs.setInt('tv_pic', pic);
+    tvApplyPic(player, pic);
+  }
 
   bool get live => widget.item.kind == Kind.live;
 
@@ -404,9 +420,6 @@ class _PlayerState extends State<PlayerScreen> {
             ? const [
                 ['hwdec', 'mediacodec,mediacodec-copy'],
                 ['profile', 'fast'],
-                ['scale', 'spline36'],
-                ['saturation', '12'],
-                ['contrast', '6'],
                 ['deband', 'no'],
                 ['video-sync', 'audio'],
                 ['interpolation', 'no'],
@@ -450,6 +463,7 @@ class _PlayerState extends State<PlayerScreen> {
         }
       }
     } catch (_) {}
+    if (UiX.tv) await tvApplyPic(player, pic);
   }
 
   void setSleep(int m) {
@@ -529,6 +543,7 @@ class _PlayerState extends State<PlayerScreen> {
       DeviceOrientation.landscapeRight
     ]);
     HardwareKeyboard.instance.addHandler(_tvKey);
+    tvReg(player);
     watchQuality();
     start();
   }
@@ -589,6 +604,7 @@ class _PlayerState extends State<PlayerScreen> {
     qualityTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_tvKey);
     sleepTimer?.cancel();
+    tvUnreg(player);
     player.dispose();
     nextTimer?.cancel();
     introTimer?.cancel();
@@ -1053,4 +1069,86 @@ class _TvBar extends StatelessWidget {
       ),
     );
   }
+}
+
+
+// ---------------------------------------------------------------------------
+// TV: goruntu modu, canli oynatici ayari, uygulama arka plana gidince durdurma
+const tvPicNames = ['Doğal', 'Canlı', 'Çok canlı', 'Canlı + keskin'];
+// doygunluk, kontrast, parlaklik, gama, olcekleyici
+const _tvPicVals = [
+  ['6', '3', '0', '0', 'bilinear'],
+  ['20', '9', '-1', '0', 'bilinear'],
+  ['32', '15', '-3', '0', 'bilinear'],
+  ['20', '9', '-1', '0', 'spline36'],
+];
+
+int tvPicGet() => (Store.prefs.getInt('tv_pic') ?? 2).clamp(0, 3).toInt();
+
+Future<void> tvApplyPic(Player pl, [int? pic]) async {
+  if (!UiX.tv) return;
+  try {
+    final dynamic p = pl.platform;
+    if (p == null) return;
+    final v = _tvPicVals[pic ?? tvPicGet()];
+    const keys = ['saturation', 'contrast', 'brightness', 'gamma', 'scale'];
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        await p.setProperty(keys[i], v[i]);
+      } catch (_) {}
+    }
+  } catch (_) {}
+}
+
+// Canli TV onizleme/tam ekran oynaticisi icin TV ayari
+Future<void> tvTuneLive(Player pl) async {
+  try {
+    final dynamic p = pl.platform;
+    if (p != null) {
+      for (final kv in const [
+        ['hwdec', 'mediacodec,mediacodec-copy'],
+        ['profile', 'fast'],
+        ['deband', 'no'],
+        ['video-sync', 'audio'],
+        ['interpolation', 'no'],
+        ['cache', 'yes'],
+        ['demuxer-max-bytes', '48MiB'],
+        ['demuxer-readahead-secs', '10'],
+        ['network-timeout', '20'],
+      ]) {
+        try {
+          await p.setProperty(kv[0], kv[1]);
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  await tvApplyPic(pl);
+}
+
+final Set<Player> _tvPl = {};
+final Set<Player> _tvWas = {};
+AppLifecycleListener? _tvLife;
+
+void tvReg(Player p) {
+  if (!UiX.tv) return;
+  _tvPl.add(p);
+  _tvLife ??= AppLifecycleListener(onStateChange: (s) {
+    if (s == AppLifecycleState.hidden || s == AppLifecycleState.paused) {
+      _tvWas.clear();
+      for (final x in _tvPl) {
+        if (x.state.playing) _tvWas.add(x);
+        x.pause();
+      }
+    } else if (s == AppLifecycleState.resumed) {
+      for (final x in _tvWas) {
+        if (_tvPl.contains(x)) x.play();
+      }
+      _tvWas.clear();
+    }
+  });
+}
+
+void tvUnreg(Player p) {
+  _tvPl.remove(p);
+  _tvWas.remove(p);
 }

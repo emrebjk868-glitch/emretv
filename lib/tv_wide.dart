@@ -11,7 +11,7 @@ class TvWideRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final cw = _s(context, 300);
     final ch = cw * 9 / 16;
-    return TvRowNav(builder: (c0, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return TvRowNav(hasHead: true, builder: (c0, head) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
           padding: EdgeInsets.fromLTRB(_s(context, 40), _s(context, 22), 0, 0),
           child: Row(children: [
@@ -22,6 +22,29 @@ class TvWideRow extends StatelessWidget {
                     color: Colors.white,
                     fontSize: _s(context, 22),
                     fontWeight: FontWeight.w700)),
+            const SizedBox(width: 18),
+            TvTile(
+                focusNode: head,
+                scale: 1.06,
+                onTap: () async {
+                  await Store.clearRecent();
+                  Refresh.tick.value++;
+                },
+                builder: (c, f) => Container(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: _s(c, 14), vertical: _s(c, 5)),
+                    decoration: BoxDecoration(
+                        color: f ? _red : const Color(0xFF1E1E28),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: f ? _red : Colors.white24)),
+                    child: Text('Tümünü sil',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: _s(c, 14),
+                            fontWeight: FontWeight.w700)))),
+            const SizedBox(width: 14),
+            Text('Tek tek silmek için OK\'a basılı tut',
+                style: TextStyle(color: Colors.white38, fontSize: _s(context, 12))),
           ])),
       TvRowCatcher(child: SizedBox(
           height: ch + _s(context, 56),
@@ -40,6 +63,10 @@ class TvWideRow extends StatelessWidget {
                         width: cw,
                         child: TvTile(
                             scale: 1.06,
+                            onLong: () async {
+                              await Store.removeRecent(it);
+                              Refresh.tick.value++;
+                            },
                             onTap: () async {
                               await openItem(context, x, it);
                               Refresh.tick.value++;
@@ -175,7 +202,12 @@ class _TvRowNavState extends State<TvRowNav> {
   }
 
   FocusNode? _neighbor(int dir) {
-    final l = _all.where((s) => s.mounted && s.node.context != null).toList()
+    final l = _all
+        .where((s) =>
+            s.mounted &&
+            s.node.context != null &&
+            s.node.traversalDescendants.isNotEmpty)
+        .toList()
       ..sort((a, b) => a.node.rect.top.compareTo(b.node.rect.top));
     final i = l.indexOf(this);
     final j = i + dir;

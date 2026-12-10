@@ -3,6 +3,8 @@ part of 'main_tv.dart';
 // Canli TV: kanal listesi + kucuk canli onizleme + tam ekran (kanal degistirmeli)
 
 class TvLive extends StatefulWidget {
+  // Canli sekme disinda onizleme arkada calmasin
+  static final ValueNotifier<bool> active = ValueNotifier<bool>(true);
   final TvData d;
   const TvLive(this.d, {super.key});
   @override
@@ -23,12 +25,21 @@ class _TvLiveState extends State<TvLive> {
   Timer? t, pt;
   Player? _pl;
   VideoController? _vc;
-  Player get player => _pl ??= Player();
+  bool _tuned = false;
+  Player get player {
+    if (_pl == null) {
+      _pl = Player(
+          configuration: PlayerConfiguration(bufferSize: 64 * 1024 * 1024));
+      tvReg(_pl!);
+    }
+    return _pl!;
+  }
   VideoController get controller => _vc ??= VideoController(player);
 
   @override
   void initState() {
     super.initState();
+    TvLive.active.addListener(_act);
     cat = cats.first;
     _load();
     widget.d.cats(Kind.live).then((l) {
@@ -51,6 +62,8 @@ class _TvLiveState extends State<TvLive> {
   void dispose() {
     t?.cancel();
     pt?.cancel();
+    TvLive.active.removeListener(_act);
+    if (_pl != null) tvUnreg(_pl!);
     _pl?.dispose();
     super.dispose();
   }
@@ -138,10 +151,26 @@ class _TvLiveState extends State<TvLive> {
     }
   }
 
+  // Baska sekmeye gecilince kanal durur, donunce devam eder
+  void _act() {
+    if (TvLive.active.value) {
+      _pl?.play();
+    } else {
+      pt?.cancel();
+      _pl?.pause();
+    }
+  }
+
   // Secili kanali kucuk ekranda oynat
-  void _play(Item it) {
+  Future<void> _play(Item it) async {
     playing = it;
-    player.open(Media(widget.d.x.url(it)));
+    final p = player;
+    if (!_tuned) {
+      _tuned = true;
+      await tvTuneLive(p);
+    }
+    if (!mounted) return;
+    p.open(Media(widget.d.x.url(it)));
   }
 
   // Kanal uzerine gelince 0.7 sn sonra onizlemeyi baslat

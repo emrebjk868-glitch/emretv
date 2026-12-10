@@ -71,6 +71,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   UiX.tv = true;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 160 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 500;
   Store.prefs = await SharedPreferences.getInstance();
   HardwareKeyboard.instance.addHandler(_kb);
   runApp(TvApp(await Store.account()));
@@ -220,7 +222,7 @@ Widget _img(BuildContext c, Item i) {
   }
   return Image.network(i.icon,
       fit: BoxFit.cover,
-      cacheWidth: 600,
+      cacheWidth: 400,
       gaplessPlayback: true,
       loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(),
       errorBuilder: (_, __, ___) => ph());
@@ -230,6 +232,7 @@ class TvTile extends StatefulWidget {
   final Widget Function(BuildContext, bool) builder;
   final VoidCallback onTap;
   final VoidCallback? onFocus;
+  final VoidCallback? onLong;
   final bool autofocus;
   final double scale;
   final FocusNode? focusNode;
@@ -240,6 +243,7 @@ class TvTile extends StatefulWidget {
       required this.onTap,
       this.onFocus,
       this.autofocus = false,
+      this.onLong,
       this.scale = 1.08});
   @override
   State<TvTile> createState() => _TvTileState();
@@ -247,6 +251,12 @@ class TvTile extends StatefulWidget {
 
 class _TvTileState extends State<TvTile> {
   bool f = false;
+  bool _lg = false;
+  bool _sel(LogicalKeyboardKey k) =>
+      k == LogicalKeyboardKey.select ||
+      k == LogicalKeyboardKey.enter ||
+      k == LogicalKeyboardKey.numpadEnter ||
+      k == LogicalKeyboardKey.gameButtonA;
 
   @override
   Widget build(BuildContext context) => Focus(
@@ -255,8 +265,22 @@ class _TvTileState extends State<TvTile> {
         onFocusChange: (v) {
           if (!mounted) return;
           setState(() => f = v);
+          if (v) widget.onFocus?.call();
                   },
         onKeyEvent: (n, e) {
+          if (widget.onLong != null && _sel(e.logicalKey)) {
+            if (e is KeyDownEvent) {
+              _lg = false;
+            } else if (e is KeyRepeatEvent) {
+              if (!_lg) {
+                _lg = true;
+                widget.onLong!();
+              }
+            } else if (e is KeyUpEvent && !_lg) {
+              widget.onTap();
+            }
+            return KeyEventResult.handled;
+          }
           if (e is KeyDownEvent &&
               (e.logicalKey == LogicalKeyboardKey.select ||
                   e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter || e.logicalKey == LogicalKeyboardKey.gameButtonA || e.logicalKey == LogicalKeyboardKey.space)) {
@@ -265,12 +289,12 @@ class _TvTileState extends State<TvTile> {
           }
           return KeyEventResult.ignored;
         },
-        child: GestureDetector(
+        child: RepaintBoundary(child: GestureDetector(
             onTap: widget.onTap,
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
                 duration: const Duration(milliseconds: 130),
-                child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? _glow : Colors.transparent, width: f ? 2.5 : 0), boxShadow: f ? const [BoxShadow(color: Color(0x99E53935), blurRadius: 20, spreadRadius: 1)] : null), child: widget.builder(context, f)))),
+                child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? _glow : Colors.transparent, width: f ? 2.5 : 0), boxShadow: f ? const [BoxShadow(color: Color(0x99E53935), blurRadius: 14, spreadRadius: 1)] : null), child: widget.builder(context, f))))),
       );
 }
 
@@ -585,8 +609,8 @@ class _TvHeroState extends State<TvHero> {
                   decoration: BoxDecoration(
                       gradient: LinearGradient(colors: [
                 _bg,
-                Color(0xCC0B0B0F),
-                Color(0x000B0B0F)
+                Color(0xCC0E0506),
+                Color(0x000E0506)
               ], stops: [
                 0,
                 0.38,
@@ -597,8 +621,13 @@ class _TvHeroState extends State<TvHero> {
                       gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0x000B0B0F), _bg],
-                          stops: [0.7, 1]))),
+                          colors: [
+                            Color(0x000E0506),
+                            Color(0x590E0506),
+                            Color(0xC70E0506),
+                            _bg
+                          ],
+                          stops: [0.5, 0.7, 0.88, 1]))),
               Positioned(
                   left: _s(context, 40),
                   top: _s(context, 56),
@@ -1138,6 +1167,7 @@ class _TvHomeState extends State<TvHome> {
   static const _keep = {0, 1, 2, 3, 4};
 
   Widget _pages() {
+    TvLive.active.value = tab == 2;
     if (!_keep.contains(tab)) return _page();
     _kept[tab] = _pageAt(tab);
     return Stack(children: [
