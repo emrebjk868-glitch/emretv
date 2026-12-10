@@ -43,7 +43,7 @@ class TvWideRow extends StatelessWidget {
                             fontSize: _s(c, 14),
                             fontWeight: FontWeight.w700)))),
             const SizedBox(width: 14),
-            Text('Tek tek silmek için OK\'a basılı tut',
+            Text('Karta basıp yukarı: ✕ ile tek tek sil',
                 style: TextStyle(color: Colors.white38, fontSize: _s(context, 12))),
           ])),
       TvRowCatcher(child: SizedBox(
@@ -61,12 +61,9 @@ class TvWideRow extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 18),
                     child: SizedBox(
                         width: cw,
-                        child: TvTile(
+                        child: _WideCard(it, (cn) => TvTile(
+                            focusNode: cn,
                             scale: 1.06,
-                            onLong: () async {
-                              await Store.removeRecent(it);
-                              Refresh.tick.value++;
-                            },
                             onTap: () async {
                               await openItem(context, x, it);
                               Refresh.tick.value++;
@@ -84,7 +81,7 @@ class TvWideRow extends StatelessWidget {
                                               child: Stack(
                                                   fit: StackFit.expand,
                                                   children: [
-                                                    _img(c2, it),
+                                                    _img(c2, it, 300),
                                                     const DecoratedBox(
                                                         decoration: BoxDecoration(
                                                             gradient: LinearGradient(
@@ -127,7 +124,7 @@ class TvWideRow extends StatelessWidget {
                                               color: Colors.white,
                                               fontWeight: FontWeight.w600,
                                               fontSize: _s(c2, 14))),
-                                    ]))));
+                                    ])))));
               }))),
     ]));
   }
@@ -223,7 +220,7 @@ class _TvRowNavState extends State<TvRowNav> {
     if (e is KeyRepeatEvent) return KeyEventResult.handled;
     final cur = FocusManager.instance.primaryFocus;
     final onHead = widget.hasHead && cur == head;
-    if (!onHead && cur != null) last = cur;
+    if (!onHead && cur != null && cur.debugLabel != 'tvx') last = cur;
     FocusNode? t;
     if (up) {
       t = (!onHead && widget.hasHead) ? head : _neighbor(-1);
@@ -249,4 +246,76 @@ class _TvRowNavState extends State<TvRowNav> {
       focusNode: node,
       onKeyEvent: _key,
       child: widget.builder(context, widget.hasHead ? head : null));
+}
+
+
+// Kart + kendi capraz (sadece o filmi siler). Karttayken yukari = carpi, asagi = kart
+class _WideCard extends StatefulWidget {
+  final Item it;
+  final Widget Function(FocusNode) card;
+  const _WideCard(this.it, this.card);
+  @override
+  State<_WideCard> createState() => _WideCardState();
+}
+
+class _WideCardState extends State<_WideCard> {
+  final FocusNode cn = FocusNode(debugLabel: 'tvcard');
+  final FocusNode xn = FocusNode(debugLabel: 'tvx');
+
+  @override
+  void dispose() {
+    cn.dispose();
+    xn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Stack(clipBehavior: Clip.none, children: [
+        Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (n, e) {
+              if (e is KeyDownEvent &&
+                  e.logicalKey == LogicalKeyboardKey.arrowUp &&
+                  cn.hasFocus) {
+                xn.requestFocus();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: widget.card(cn)),
+        Positioned(
+            top: 6,
+            right: 6,
+            child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: (n, e) {
+                  if (e is KeyDownEvent &&
+                      e.logicalKey == LogicalKeyboardKey.arrowDown &&
+                      xn.hasFocus) {
+                    cn.requestFocus();
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: TvTile(
+                    focusNode: xn,
+                    scale: 1.2,
+                    onTap: () async {
+                      await Store.removeRecent(widget.it);
+                      Refresh.tick.value++;
+                    },
+                    builder: (c, f) => Container(
+                        width: _s(c, 30),
+                        height: _s(c, 30),
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: f ? _red : const Color(0xAA000000),
+                            border: Border.all(
+                                color: f ? Colors.white : Colors.white38)),
+                        child: Icon(Icons.close_rounded,
+                            size: _s(c, 18), color: Colors.white))))),
+      ]);
 }

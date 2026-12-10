@@ -436,6 +436,8 @@ class _PlayerState extends State<PlayerScreen> {
             ? const [
                 ['hwdec', 'mediacodec,mediacodec-copy'],
                 ['profile', 'fast'],
+                ['scale', 'spline36'],
+                ['cscale', 'bilinear'],
                 ['deband', 'no'],
                 ['video-sync', 'audio'],
                 ['interpolation', 'no'],

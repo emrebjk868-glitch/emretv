@@ -194,7 +194,7 @@ Widget _msg(String t) => Center(
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white60, fontSize: 18))));
 
-Widget _img(BuildContext c, Item i) {
+Widget _img(BuildContext c, Item i, [double w = 150]) {
   Widget ph() => Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.all(8),
@@ -220,9 +220,13 @@ Widget _img(BuildContext c, Item i) {
             loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(),
             errorBuilder: (_, __, ___) => ph()));
   }
-  return Image.network(i.icon,
+  final cw = (_s(c, w) * MediaQuery.of(c).devicePixelRatio * 1.2)
+      .round()
+      .clamp(260, 960);
+  return Image.network(hiRes(i.icon, cw > 480 ? 'w780' : 'w500'),
       fit: BoxFit.cover,
-      cacheWidth: 400,
+      cacheWidth: cw,
+      filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
       loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(),
       errorBuilder: (_, __, ___) => ph());
@@ -453,7 +457,7 @@ class _TvHeroState extends State<TvHero> {
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 7), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (mounted && !_focused) _step(1);
     });
   }
@@ -492,7 +496,7 @@ class _TvHeroState extends State<TvHero> {
               ?.group(0) ??
           (Extras.year(item) > 0 ? '${Extras.year(item)}' : '');
       _cache[item.key] = _HeroInfo(
-          hiRes(back, 'w1280'),
+          hiRes(back, 'original'),
           m['plot'] ?? m['description'] ?? '',
           (m['genre'] ?? '').split(RegExp(r'[,/]')).first.trim(),
           y);
@@ -581,7 +585,7 @@ class _TvHeroState extends State<TvHero> {
         alignment: Alignment.topCenter,
         width: double.infinity,
         height: double.infinity,
-        cacheWidth: 1280,
+        cacheWidth: 1920,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => poster());
   }
@@ -600,34 +604,31 @@ class _TvHeroState extends State<TvHero> {
         child: SizedBox(
             height: _s(context, 430),
             child: Stack(fit: StackFit.expand, children: [
-              AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 500),
-                  child: KeyedSubtree(
-                      key: ValueKey(item.key),
-                      child: _background(item, h))),
-              const DecoratedBox(
-                  decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [
-                _bg,
-                Color(0xCC0E0506),
-                Color(0x000E0506)
-              ], stops: [
-                0,
-                0.38,
-                0.75
-              ]))),
-              const DecoratedBox(
-                  decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0x000E0506),
-                            Color(0x590E0506),
-                            Color(0xC70E0506),
-                            _bg
-                          ],
-                          stops: [0.5, 0.7, 0.88, 1]))),
+              ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
+                      stops: [0.0, 0.55, 1.0]).createShader(r),
+                  child: Stack(fit: StackFit.expand, children: [
+                    AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 500),
+                        child: KeyedSubtree(
+                            key: ValueKey(item.key),
+                            child: _background(item, h))),
+                    const DecoratedBox(
+                        decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: [
+                      Color(0xE60E0506),
+                      Color(0x990E0506),
+                      Color(0x000E0506)
+                    ], stops: [
+                      0,
+                      0.38,
+                      0.75
+                    ]))),
+                  ])),
               Positioned(
                   left: _s(context, 40),
                   top: _s(context, 56),
