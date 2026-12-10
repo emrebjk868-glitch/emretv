@@ -394,7 +394,23 @@ class _PlayerState extends State<PlayerScreen> {
   void say(String m) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(m), duration: const Duration(seconds: 6)));
+        SnackBar(
+            content: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                  width: 26,
+                  height: 26,
+                  decoration: const BoxDecoration(
+                      color: Color(0xFFFFE9E7), shape: BoxShape.circle),
+                  child: Icon(
+                      m.contains('devam')
+                          ? Icons.play_arrow_rounded
+                          : Icons.check_rounded,
+                      color: const Color(0xFFC40012),
+                      size: 18)),
+              const SizedBox(width: 10),
+              Flexible(child: Text(m)),
+            ]),
+            duration: const Duration(seconds: 6)));
   }
 
   void watchQuality() {
@@ -813,14 +829,21 @@ class _PlayerState extends State<PlayerScreen> {
                   child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                          color: Colors.black87,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white24)),
+                          gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xE0140609), Color(0xE0260A10)]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0x40FF3B30))),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Text('Sonraki bölüm $nextIn sn  (OK: şimdi geç)'),
                         const SizedBox(width: 10),
                         FilledButton(
-                            onPressed: goNext, child: const Text('Şimdi')),
+                  style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFC40012),
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder()),
+                  onPressed: goNext, child: const Text('Şimdi')),
                         TextButton(
                             onPressed: cancelNext, child: const Text('İptal')),
                       ]))),

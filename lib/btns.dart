@@ -157,3 +157,26 @@ Widget heroBg(String icon) {
         ]))),
   ]);
 }
+
+Widget lampBtn(
+    {required VoidCallback? onPressed,
+    required Widget label,
+    IconData icon = Icons.skip_next_rounded,
+    bool full = false}) {
+  return _lamp(
+    FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        shape: const StadiumBorder(),
+      ),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 22),
+      label: label,
+    ),
+    r: 26,
+  );
+}
