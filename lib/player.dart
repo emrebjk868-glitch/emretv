@@ -657,7 +657,7 @@ class _PlayerState extends State<PlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final bar = MaterialVideoControlsThemeData(
-      displaySeekBar: true,
+      displaySeekBar: !UiX.mobile,
       seekOnDoubleTap: !live && !UiX.mobile,
       volumeGesture: true,
       brightnessGesture: true,
@@ -683,7 +683,7 @@ class _PlayerState extends State<PlayerScreen> {
       bottomButtonBar: [
         if (live)
           const Text('● CANLI', style: TextStyle(color: Colors.redAccent))
-        else
+        else if (!UiX.mobile)
           const MaterialPositionIndicator(),
       ],
     );
@@ -1055,7 +1055,11 @@ class _TvBar extends StatelessWidget {
                           Expanded(
                               child: ClipRRect(
                                   borderRadius: BorderRadius.circular(6),
-                                  child: const SizedBox.shrink())),
+                                  child: LinearProgressIndicator(
+                                      value: v,
+                                      minHeight: 10 * w,
+                                      backgroundColor: Colors.white24,
+                                      valueColor: const AlwaysStoppedAnimation(Color(0xFFE53935))))),
                           SizedBox(width: 14 * w),
                           Text(_f(dur), style: TextStyle(color: Colors.white70, fontSize: 20 * w)),
                         ]);

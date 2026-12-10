@@ -62,9 +62,24 @@ class _LoginState extends State<LoginScreen> {
           child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(children: [
-                const Text('EmreTV',
-                    style:
-                        TextStyle(fontSize: 36, fontWeight: FontWeight.bold)),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+              Image.asset('assets/logo.png',
+                  height: 64, errorBuilder: (_, __, ___) => const SizedBox()),
+              const SizedBox(width: 10),
+              Text.rich(
+                  TextSpan(children: [
+                    const TextSpan(
+                        text: 'Emre',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                    TextSpan(
+                        text: 'TV',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: Colors.redAccent.shade400)),
+                  ]),
+                  style: const TextStyle(fontSize: 38)),
+            ]),
                 const SizedBox(height: 24),
                 field(s, 'Sunucu linki (http://...:port)'),
                 field(u, 'Kullanıcı adı'),
