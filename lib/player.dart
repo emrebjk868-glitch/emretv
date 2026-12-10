@@ -386,7 +386,7 @@ class _PlayerState extends State<PlayerScreen> {
   void nextPic() {
     setState(() => pic = (pic + 1) % tvPicNames.length);
     Store.prefs.setInt('tv_pic', pic);
-    tvApplyPic(player, pic);
+    tvApplyPic(player, pic, live);
   }
 
   bool get live => widget.item.kind == Kind.live;
@@ -437,7 +437,9 @@ class _PlayerState extends State<PlayerScreen> {
                 ['hwdec', 'mediacodec,mediacodec-copy'],
                 ['profile', 'fast'],
                 ['scale', 'spline36'],
+                ['scale', 'spline36'],
                 ['cscale', 'bilinear'],
+                ['dscale', 'mitchell'],
                 ['deband', 'no'],
                 ['video-sync', 'audio'],
                 ['interpolation', 'no'],
@@ -481,7 +483,14 @@ class _PlayerState extends State<PlayerScreen> {
         }
       }
     } catch (_) {}
-    if (UiX.tv) await tvApplyPic(player, pic);
+    if (UiX.tv) {
+      if (live) {
+        try {
+          await (player.platform as dynamic).setProperty('profile', 'fast');
+        } catch (_) {}
+      }
+      await tvApplyPic(player, pic, live);
+    }
   }
 
   void setSleep(int m) {
@@ -724,6 +733,7 @@ class _PlayerState extends State<PlayerScreen> {
                 key: ValueKey(fit),
                 controller: controller,
                 fit: fits[fit],
+                filterQuality: FilterQuality.medium,
                 controls: UiX.tv ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
@@ -1115,23 +1125,24 @@ class _TvBar extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 // TV: goruntu modu, canli oynatici ayari, uygulama arka plana gidince durdurma
-const tvPicNames = ['Doğal', 'Canlı', 'Çok canlı', 'Canlı + keskin'];
+const tvPicNames = ['Doğal (hafif)', 'Canlı', 'Çok canlı', 'Canlı + keskin'];
 // doygunluk, kontrast, parlaklik, gama, olcekleyici
 const _tvPicVals = [
   ['6', '3', '0', '0', 'bilinear'],
-  ['20', '9', '-1', '0', 'bilinear'],
-  ['32', '15', '-3', '0', 'bilinear'],
+  ['20', '9', '-1', '0', 'spline36'],
+  ['32', '15', '-3', '0', 'spline36'],
   ['20', '9', '-1', '0', 'spline36'],
 ];
 
 int tvPicGet() => (Store.prefs.getInt('tv_pic') ?? 2).clamp(0, 3).toInt();
 
-Future<void> tvApplyPic(Player pl, [int? pic]) async {
+Future<void> tvApplyPic(Player pl, [int? pic, bool live = false]) async {
   if (!UiX.tv) return;
   try {
     final dynamic p = pl.platform;
     if (p == null) return;
-    final v = _tvPicVals[pic ?? tvPicGet()];
+    final v = List<String>.of(_tvPicVals[pic ?? tvPicGet()]);
+    if (live) v[4] = 'bilinear';
     const keys = ['saturation', 'contrast', 'brightness', 'gamma', 'scale'];
     for (var i = 0; i < keys.length; i++) {
       try {
@@ -1163,7 +1174,7 @@ Future<void> tvTuneLive(Player pl) async {
       }
     }
   } catch (_) {}
-  await tvApplyPic(pl);
+  await tvApplyPic(pl, null, true);
 }
 
 final Set<Player> _tvPl = {};

@@ -71,7 +71,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   UiX.tv = true;
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 160 << 20;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 220 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 500;
   Store.prefs = await SharedPreferences.getInstance();
   HardwareKeyboard.instance.addHandler(_kb);
@@ -194,7 +194,7 @@ Widget _msg(String t) => Center(
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white60, fontSize: 18))));
 
-Widget _img(BuildContext c, Item i, [double w = 150]) {
+Widget _img(BuildContext c, Item i, {bool wide = false}) {
   Widget ph() => Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.all(8),
@@ -597,11 +597,7 @@ class _TvHeroState extends State<TvHero> {
     final item = widget.items[n];
     final h = _cache[item.key] ?? const _HeroInfo();
     final badges = Extras.badges(item);
-    return Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onFocusChange: (v) => _focused = v,
-        child: SizedBox(
+    return TvRowNav(builder: (c0, _) => SizedBox(
             height: _s(context, 430),
             child: Stack(fit: StackFit.expand, children: [
               ShaderMask(
@@ -615,15 +611,27 @@ class _TvHeroState extends State<TvHero> {
                     AnimatedSwitcher(
                         duration: const Duration(milliseconds: 500),
                         child: KeyedSubtree(
-                            key: ValueKey(item.key),
-                            child: _background(item, h))),
+                      key: ValueKey(item.key),
+                      child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (r) => const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                Color(0xFF000000),
+                                Color(0xFF000000),
+                                Color(0x00000000)
+                              ],
+                                  stops: [0, 0.55, 1])
+                              .createShader(r),
+                          child: _background(item, h)))),
                     const DecoratedBox(
                         decoration: BoxDecoration(
                             gradient: LinearGradient(colors: [
-                      Color(0xE60E0506),
-                      Color(0x990E0506),
-                      Color(0x000E0506)
-                    ], stops: [
+                Color(0xE6000000),
+                Color(0x99000000),
+                Color(0x00000000)
+              ], stops: [
                       0,
                       0.38,
                       0.75
@@ -706,11 +714,7 @@ class _TvHeroState extends State<TvHero> {
                                   color: i == n ? _red : Colors.white30,
                                   borderRadius: BorderRadius.circular(8)))
                       ])),
-              Positioned(
-                  right: _s(context, 32),
-                  top: _s(context, 22),
-                  child: _button('Güncelle', Icons.refresh_rounded, false,
-                      widget.onReload)),
+              
             ])));
   }
 }
@@ -792,6 +796,13 @@ class _TvHomePageState extends State<TvHomePage> {
                 if (newSeries.isNotEmpty)
                   TvRow('Yeni Diziler', newSeries, d.x,
                       onAll: () => _tvAll(c, d, Kind.series, 0)),
+                Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        _s(context, 40), _s(context, 24), 0, 0),
+                    child: Row(children: [
+                      _tvBtn(context, 'Güncelle', Icons.refresh_rounded,
+                          _reload),
+                    ])),
               ],
             );
           },
