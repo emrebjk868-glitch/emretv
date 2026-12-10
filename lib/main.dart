@@ -5,6 +5,7 @@ import 'api.dart';
 import 'screens.dart';
 import 'store.dart';
 import 'extras.dart';
+import 'welcome.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,5 +29,5 @@ class EmreApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFFD32F2F), brightness: Brightness.dark),
           scaffoldBackgroundColor: Colors.black),
-      home: SplashGate(x == null ? const LoginScreen() : HomeScreen(x!)));
+      home: SplashGate(x == null ? const LoginScreen() : WelcomeScreen(x!)));
 }

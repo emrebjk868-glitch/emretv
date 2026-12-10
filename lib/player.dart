@@ -1055,11 +1055,7 @@ class _TvBar extends StatelessWidget {
                           Expanded(
                               child: ClipRRect(
                                   borderRadius: BorderRadius.circular(6),
-                                  child: LinearProgressIndicator(
-                                      value: v,
-                                      minHeight: 10 * w,
-                                      backgroundColor: Colors.white24,
-                                      valueColor: const AlwaysStoppedAnimation(Color(0xFFE53935))))),
+                                  child: const SizedBox.shrink())),
                           SizedBox(width: 14 * w),
                           Text(_f(dur), style: TextStyle(color: Colors.white70, fontSize: 20 * w)),
                         ]);
