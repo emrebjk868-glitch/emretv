@@ -25,6 +25,8 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerState extends State<PlayerScreen> {
+  static const _pipCh = MethodChannel('emretv/pip');
+  bool _inPip = false;
   static bool _handoff = false;
   double speed = 1.0;
   bool introShow = false;
@@ -569,6 +571,14 @@ class _PlayerState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    try {
+      _pipCh.setMethodCallHandler((c) async {
+        if (c.method == 'pip' && mounted) {
+          setState(() => _inPip = c.arguments == true);
+        }
+      });
+      _pipCh.invokeMethod('arm', true).catchError((_) {});
+    } catch (_) {}
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
@@ -629,6 +639,10 @@ class _PlayerState extends State<PlayerScreen> {
     _seekHoldTimer?.cancel();
     _seekAccT?.cancel();
     persist();
+    try {
+      _pipCh.invokeMethod('arm', false).catchError((_) {});
+      _pipCh.setMethodCallHandler(null);
+    } catch (_) {}
     closed = true;
     sub?.cancel();
     introSub?.cancel();
@@ -739,7 +753,7 @@ class _PlayerState extends State<PlayerScreen> {
                 controller: controller,
                 fit: fits[fit],
                 filterQuality: FilterQuality.medium,
-                controls: UiX.tv ? NoVideoControls : AdaptiveVideoControls,
+                controls: (UiX.tv || _inPip) ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
             if (!live)
