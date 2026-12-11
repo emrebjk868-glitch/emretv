@@ -38,7 +38,7 @@ class Subs {
       ]
     });
     var bad = 0, wait = 0;
-    while (bad < 3 && wait < 8) {
+    while (bad < 6 && wait < 30) {
       try {
         final r = await http
             .post(Uri.https('api.groq.com', '/openai/v1/chat/completions'),
@@ -65,14 +65,17 @@ class Subs {
           continue;
         }
         final m = jsonDecode(j['choices'][0]['message']['content'] as String) as Map;
-        if (part.keys.every((k) => m['$k'] != null)) {
-          return {for (final k in part.keys) k: '${m['$k']}'};
-        }
+        final got = {
+          for (final k in part.keys)
+            if (m['$k'] != null) k: '${m['$k']}'
+        };
+        if (got.isNotEmpty) return got;
         dbg = 'Groq eksik satir';
         bad++;
       } catch (e) {
-        dbg = 'Groq: ${'$e'.split(', uri').first}';
+        dbg = 'Groq: baglanti koptu';
         bad++;
+        await Future.delayed(Duration(seconds: 3 * bad));
       }
     }
     return null;
@@ -106,22 +109,28 @@ class Subs {
       (jsonDecode(await pf.readAsString()) as Map)
           .forEach((k, v) => done[int.parse('$k')] = '$v');
     } catch (_) {}
-    const n = 40;
-    for (var s = 0; s < texts.length; s += n) {
-      final part = {
-        for (var i = s; i < math.min(s + n, texts.length); i++)
-          if (!done.containsKey(i)) i: texts[i]
-      };
-      if (part.isEmpty) continue;
-      final tr = await _chat(part, say);
-      if (tr == null) break;
-      done.addAll(tr);
-      await pf.writeAsString(
-          jsonEncode(done.map((k, v) => MapEntry('$k', v))));
-      say('Çeviri %${(done.length * 100 / texts.length).round()}');
+    const n = 30;
+    var koptu = false;
+    for (var s = 0; s < texts.length && !koptu; s += n) {
+      for (var tur = 0; tur < 3; tur++) {
+        final part = {
+          for (var i = s; i < math.min(s + n, texts.length); i++)
+            if (!done.containsKey(i)) i: texts[i]
+        };
+        if (part.isEmpty) break;
+        final tr = await _chat(part, say);
+        if (tr == null) {
+          koptu = true;
+          break;
+        }
+        done.addAll(tr);
+        await pf.writeAsString(
+            jsonEncode(done.map((k, v) => MapEntry('$k', v))));
+        say('Çeviri %${(done.length * 100 / texts.length).round()}');
+      }
     }
     if (done.isEmpty) return null;
-    if (done.length < texts.length) say('Çeviri yarım: $dbg');
+    if (done.length < texts.length) say('Çeviri yarım, ${texts.length - done.length} satır kaldı: $dbg');
     final sb = StringBuffer();
     for (var i = 0; i < texts.length; i++) {
       sb.write('${i + 1}\n${times[i]}\n${done[i] ?? texts[i]}\n\n');
