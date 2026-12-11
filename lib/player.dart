@@ -271,10 +271,14 @@ class _PlayerState extends State<PlayerScreen> {
   final player = Player(
       configuration: PlayerConfiguration(
           bufferSize: UiX.tv ? 64 * 1024 * 1024 : 32 * 1024 * 1024));
+  static bool get _emb =>
+      UiX.tv && (Store.prefs.getBool('tv_embed') ?? false);
   late final controller = VideoController(
     player,
-    configuration: const VideoControllerConfiguration(
+    configuration: VideoControllerConfiguration(
       enableHardwareAcceleration: true,
+      vo: _emb ? 'mediacodec_embed' : null,
+      hwdec: _emb ? 'mediacodec' : null,
     ),
   );
   StreamSubscription? sub, qualitySub;
@@ -438,6 +442,22 @@ class _PlayerState extends State<PlayerScreen> {
   }
 
   Future<void> _tunePlayerQuality() async {
+    if (_emb) {
+      try {
+        final dynamic p = player.platform;
+        for (final kv in const [
+          ['cache', 'yes'],
+          ['demuxer-max-bytes', '160MiB'],
+          ['demuxer-readahead-secs', '25'],
+          ['network-timeout', '20'],
+        ]) {
+          try {
+            await p.setProperty(kv[0], kv[1]);
+          } catch (_) {}
+        }
+      } catch (_) {}
+      return;
+    }
     try {
       final dynamic p = player.platform;
       if (p != null) {

@@ -304,6 +304,17 @@ class _TvSettingsState extends State<TvSettings> {
               Icons.notifications_active_rounded, _checkNow),
           _tvBtn(context, 'Test bildirimi', Icons.notifications_rounded,
               () => Notifier.test().then(say)),
+          _tvBtn(
+              context,
+              'Doğrudan video çıkışı: ${(Store.prefs.getBool('tv_embed') ?? false) ? 'Açık' : 'Kapalı'} (deneysel)',
+              Icons.hd_rounded, () async {
+            final v = !(Store.prefs.getBool('tv_embed') ?? false);
+            await Store.prefs.setBool('tv_embed', v);
+            if (mounted) setState(() {});
+            say(v
+                ? 'Açıldı. Yeni açtığın videoda geçerli. Bozulursa tekrar kapat.'
+                : 'Kapatıldı.');
+          }),
           _tvBtn(context, 'Çıkış yap', Icons.logout_rounded, _logout,
               danger: true),
         ]),
