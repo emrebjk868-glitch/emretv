@@ -46,9 +46,13 @@ Widget heroBtn({required VoidCallback onTap}) {
                 width: 38,
                 height: 38,
                 decoration: const BoxDecoration(
-                    color: Color(0xFFFFE9E7), shape: BoxShape.circle),
+                    shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFF5A4D), Color(0xFFC40012)])),
                 child: const Icon(Icons.play_arrow_rounded,
-                    color: Color(0xFFC40012), size: 28),
+                    color: Colors.white, size: 26),
               ),
               const SizedBox(width: 12),
               const Text('İncele ve izle',
@@ -179,4 +183,24 @@ Widget lampBtn(
     ),
     r: 26,
   );
+}
+
+class AccentBar extends StatelessWidget {
+  final double h;
+  const AccentBar({super.key, this.h = 20});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 4,
+        height: h,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(3),
+          gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFF5A4D), Color(0xFFB3000F)]),
+          boxShadow: const [
+            BoxShadow(color: Color(0x66FF3B30), blurRadius: 8)
+          ],
+        ),
+      );
 }

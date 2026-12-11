@@ -1,4 +1,5 @@
 import 'skeleton.dart';
+import 'btns.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -54,7 +55,21 @@ class _LoginState extends State<LoginScreen> {
               autocorrect: false,
               enableSuggestions: false,
               decoration: InputDecoration(
-                  labelText: label, border: const OutlineInputBorder())));
+                  labelText: label,
+            filled: true,
+            fillColor: const Color(0x14FFFFFF),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(color: Color(0x26FFFFFF))),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(color: Color(0x26FFFFFF))),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide:
+                    const BorderSide(color: Color(0xFFE53935), width: 1.4)))));
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -84,9 +99,12 @@ class _LoginState extends State<LoginScreen> {
                 field(s, 'Sunucu linki (http://...:port)'),
                 field(u, 'Kullanıcı adı'),
                 field(p, 'Şifre', true),
-                FilledButton(
-                    onPressed: busy ? null : submit,
-                    child: Text(busy ? 'Bağlanıyor...' : 'Giriş yap')),
+                SizedBox(
+                  width: double.infinity,
+                  child: lampBtn(
+                      onPressed: busy ? null : submit,
+                      icon: Icons.login_rounded,
+                      label: Text(busy ? 'Bağlanıyor...' : 'Giriş yap'))),
               ]))));
 }
 

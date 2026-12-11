@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'btns.dart';
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -400,12 +401,16 @@ class _PlayerState extends State<PlayerScreen> {
                   width: 26,
                   height: 26,
                   decoration: const BoxDecoration(
-                      color: Color(0xFFFFE9E7), shape: BoxShape.circle),
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFF5A4D), Color(0xFFC40012)])),
                   child: Icon(
                       m.contains('devam')
                           ? Icons.play_arrow_rounded
                           : Icons.check_rounded,
-                      color: const Color(0xFFC40012),
+                      color: Colors.white,
                       size: 18)),
               const SizedBox(width: 10),
               Flexible(child: Text(m)),

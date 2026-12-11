@@ -311,12 +311,7 @@ class _NewState extends State<NewScreen> {
   Widget title(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(14, 14, 12, 8),
       child: Row(children: [
-        Container(
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(
-                color: Colors.redAccent,
-                borderRadius: BorderRadius.circular(2))),
+        AccentBar(h: 18),
         const SizedBox(width: 8),
         Text(t,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
