@@ -194,7 +194,7 @@ Widget _msg(String t) => Center(
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white60, fontSize: 18))));
 
-Widget _img(BuildContext c, Item i, {bool wide = false}) {
+Widget _img(BuildContext c, Item i, {bool wide = false, double w = 150}) {
   Widget ph() => Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.all(8),
@@ -220,9 +220,9 @@ Widget _img(BuildContext c, Item i, {bool wide = false}) {
             loadingBuilder: (c, ch, p) => p == null ? ch : const ShimmerBox(),
             errorBuilder: (_, __, ___) => ph()));
   }
-  final cw = (_s(c, w) * MediaQuery.of(c).devicePixelRatio * 1.2)
+  final cw = (_s(c, wide ? 300 : w) * MediaQuery.of(c).devicePixelRatio * 1.2)
       .round()
-      .clamp(260, 960);
+      .clamp(260, 960).toInt();
   return Image.network(hiRes(i.icon, cw > 480 ? 'w780' : 'w500'),
       fit: BoxFit.cover,
       cacheWidth: cw,
