@@ -64,7 +64,7 @@ k=pathlib.Path('tools/debug.keystore')
 if k.exists():
     d=pathlib.Path.home()/'.android';d.mkdir(exist_ok=True);shutil.copy(k,d/'debug.keystore')
 pp=pathlib.Path('pubspec.yaml');t=pp.read_text()
-pp.write_text(re.sub(r'(?m)^version:.*$','version: 6.3.0+1130',t))
+pp.write_text(re.sub(r'(?m)^version:.*$','version: 6.3.0+'+str(2000+int(__import__('os').environ.get('GITHUB_RUN_NUMBER','0'))),t))
 import os
 if os.environ.get('TV')=='1':
     m=a/'src/main/AndroidManifest.xml';s=m.read_text()
