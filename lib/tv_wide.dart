@@ -33,7 +33,7 @@ Future<String> tvBackdrop(Xtream x, Item item) async {
 class _WideImg extends StatefulWidget {
   final Item item;
   final Xtream x;
-  const _WideImg(this.item, this.x);
+  const _WideImg(this.item, this.x, {super.key});
   @override
   State<_WideImg> createState() => _WideImgState();
 }
@@ -51,6 +51,20 @@ class _WideImgState extends State<_WideImg> {
       tvBackdrop(widget.x, widget.item).then((u) {
         if (mounted) setState(() => _url = u);
       });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _WideImg old) {
+    super.didUpdateWidget(old);
+    if (old.item.key != widget.item.key) {
+      final k = widget.item.key;
+      _url = _tvBackdropCache[k];
+      if (_url == null) {
+        tvBackdrop(widget.x, widget.item).then((u) {
+          if (mounted && widget.item.key == k) setState(() => _url = u);
+        });
+      }
     }
   }
 
@@ -226,10 +240,7 @@ class _TvWideRowState extends State<TvWideRow> {
                                                                       fit: StackFit
                                                                           .expand,
                                                                       children: [
-                                                                        _WideImg(
-                                                                            it,
-                                                                            widget
-                                                                                .x),
+                                                                        _WideImg(it, widget.x, key: ValueKey(it.key)),
                                                                         const DecoratedBox(
                                                                             decoration: BoxDecoration(
                                                                                 gradient: LinearGradient(

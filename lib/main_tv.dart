@@ -223,7 +223,7 @@ Widget _img(BuildContext c, Item i, {bool wide = false, double w = 150}) {
   final cw = (_s(c, wide ? 300 : w) * MediaQuery.of(c).devicePixelRatio * 1.2)
       .round()
       .clamp(260, 960).toInt();
-  return _TvPosterImg(i, cw, ph);
+  return _TvPosterImg(i, cw, ph, key: ValueKey(i.key));
 }
 
 final Expando<List<String>> _tvLow = Expando<List<String>>();
@@ -282,7 +282,7 @@ class _TvPosterImg extends StatefulWidget {
   final Item item;
   final int cw;
   final Widget Function() ph;
-  const _TvPosterImg(this.item, this.cw, this.ph);
+  const _TvPosterImg(this.item, this.cw, this.ph, {super.key});
   @override
   State<_TvPosterImg> createState() => _TvPosterImgState();
 }
@@ -671,27 +671,40 @@ class _TvHeroState extends State<TvHero> {
   Widget _button(String label, IconData icon, bool primary,
           VoidCallback onTap) =>
       TvTile(
-          scale: 1.05,
+          scale: 1.06,
           onTap: onTap,
           onFocus: _showTop,
-          builder: (c, f) => Container(
+          builder: (c, f) => AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
               padding: EdgeInsets.symmetric(
                   horizontal: _s(c, 24), vertical: _s(c, 11)),
               decoration: BoxDecoration(
-                  color: f
-                      ? Colors.white
-                      : primary
-                          ? _red
-                          : const Color(0x66000000),
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: f
+                          ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
+                          : const [Color(0xE02A0508), Color(0xE06A0912)]),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white30)),
+                  border: Border.all(
+                      color: f
+                          ? const Color(0xFFFF5A4D)
+                          : primary
+                              ? const Color(0xAAFF3B30)
+                              : Colors.white24,
+                      width: f ? 2.5 : 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(f ? 0xCCE50914 : 0x55E50914),
+                        blurRadius: f ? 28 : 14,
+                        offset: const Offset(0, 6))
+                  ]),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon,
-                    size: _s(c, 19), color: f ? Colors.black : Colors.white),
+                Icon(icon, size: _s(c, 19), color: Colors.white),
                 SizedBox(width: _s(c, 8)),
                 Text(label,
                     style: TextStyle(
-                        color: f ? Colors.black : Colors.white,
+                        color: Colors.white,
                         fontSize: _s(c, 15),
                         fontWeight: FontWeight.w700)),
               ])));

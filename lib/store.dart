@@ -26,15 +26,26 @@ class Store {
 
   static Future<String?> tmdbKey() async {
     try {
-      return await _secure.read(key: 'tmdb');
-    } catch (_) {
-      return null;
-    }
+      final v = await _secure.read(key: 'tmdb');
+      if (v != null && v.isNotEmpty) return v;
+    } catch (_) {}
+    final p = prefs.getString('tmdb_plain');
+    return (p == null || p.isEmpty) ? null : p;
   }
 
-  static Future<void> saveTmdbKey(String k) =>
-      _secure.write(key: 'tmdb', value: k);
-  static Future<void> clearTmdbKey() => _secure.delete(key: 'tmdb');
+  static Future<void> saveTmdbKey(String k) async {
+    await prefs.setString('tmdb_plain', k);
+    try {
+      await _secure.write(key: 'tmdb', value: k);
+    } catch (_) {}
+  }
+
+  static Future<void> clearTmdbKey() async {
+    await prefs.remove('tmdb_plain');
+    try {
+      await _secure.delete(key: 'tmdb');
+    } catch (_) {}
+  }
 
   static Future<void> _logoutRaw() async {
     await _secure.delete(key: 'account');

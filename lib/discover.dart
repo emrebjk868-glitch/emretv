@@ -369,7 +369,9 @@ class _DiscoverState extends State<DiscoverScreen> {
                 const SizedBox(height: 16),
                 TextField(
                     controller: ctrl,
-                    obscureText: true,
+                    obscureText: false,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => save(),
                     decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                         labelText: 'TMDB API anahtarı')),

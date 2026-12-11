@@ -451,8 +451,11 @@ class _PlayerState extends State<PlayerScreen> {
                 ['video-sync', 'audio'],
                 ['interpolation', 'no'],
                 ['cache', 'yes'],
-                ['demuxer-max-bytes', '96MiB'],
-                ['demuxer-readahead-secs', '12'],
+                ['demuxer-max-bytes', '160MiB'],
+                ['demuxer-max-back-bytes', '24MiB'],
+                ['demuxer-readahead-secs', '25'],
+                ['cache-pause-wait', '4'],
+                ['framedrop', 'vo'],
                 ['network-timeout', '20'],
               ]
             : live
@@ -497,6 +500,21 @@ class _PlayerState extends State<PlayerScreen> {
         } catch (_) {}
       }
       await tvApplyPic(player, pic, live);
+      if (!live) {
+        player.stream.height.listen((h) async {
+          if (h == null || h < 1500) return;
+          for (final kv in const [
+            ['scale', 'bilinear'],
+            ['cscale', 'bilinear'],
+            ['dscale', 'bilinear'],
+            ['deband', 'no'],
+          ]) {
+            try {
+              await (player.platform as dynamic).setProperty(kv[0], kv[1]);
+            } catch (_) {}
+          }
+        });
+      }
     }
   }
 
