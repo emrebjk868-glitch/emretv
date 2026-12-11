@@ -829,7 +829,10 @@ class _PlayerState extends State<PlayerScreen> {
               Positioned(
                   right: 20,
                   bottom: _showControls ? 130 : 28,
-                  child: FilledButton.icon(
+                  child: UiX.mobile ? lampBtn(onPressed: () {
+                        skipIntro();
+                        setState(() => introShow = false);
+                      }, label: Text(introInfo != null ? 'İntroyu atla (OK)' : 'Jeneriği geç (OK)')) : FilledButton.icon(
                       style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFFFFE4E9),
                           foregroundColor: const Color(0xFF3A0A10)),
