@@ -17,6 +17,7 @@ part 'tv_live.dart';
 part 'tv_login.dart';
 part 'tv_extra.dart';
 part 'tv_wide.dart';
+part 'tv_welcome.dart';
 
 String _tvBuildUrl(Xtream x, Item item) {
   final u = Uri.encodeComponent(x.user);
@@ -145,7 +146,7 @@ class _TvAppState extends State<TvApp> {
           textButtonTheme: TextButtonThemeData(style: tvFocusStyle),
           iconButtonTheme: IconButtonThemeData(style: tvFocusStyle)),
       home: SplashGate(
-          widget.x == null ? const TvLogin() : TvHome(widget.x!)));
+          widget.x == null ? const TvLogin() : TvWelcome(widget.x!)));
 }
 
 // ---------------------------------------------------------------- veri
