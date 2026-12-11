@@ -564,14 +564,15 @@ class _PlayerState extends State<PlayerScreen> {
       if (t == null && (Subs.gkey ?? '').isNotEmpty) {
         say('Türkçe yok, İngilizce çevriliyor...');
         t = await Subs.translated(widget.item, widget.seriesTitle, say);
+        say('Çeviri bitti');
       }
       if (closed || !mounted) return;
       if (t == null) {
-        if (force) say('Yok: ${Subs.dbg}');
+        say('Yok: ${Subs.dbg}');
         return;
       }
       await player.setSubtitleTrack(SubtitleTrack.data(t));
-      say('Türkçe altyazı yüklendi');
+      say('Türkçe altyazı yüklendi (${t.length} bayt)');
     } catch (e) {
       if (force) say('Hata: ${'$e'.split(', uri').first}');
     }
