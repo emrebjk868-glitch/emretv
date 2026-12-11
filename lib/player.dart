@@ -443,11 +443,10 @@ class _PlayerState extends State<PlayerScreen> {
         final props = UiX.tv
             ? const [
                 ['hwdec', 'mediacodec,mediacodec-copy'],
-                ['profile', 'fast'],
                 ['scale', 'spline36'],
-                ['cscale', 'bilinear'],
-                ['dscale', 'mitchell'],
-                ['deband', 'no'],
+                ['cscale', 'spline36'],
+                ['dscale', 'catmull_rom'],
+ ['deband', 'yes'],
                 ['video-sync', 'audio'],
                 ['interpolation', 'no'],
                 ['cache', 'yes'],
@@ -1244,7 +1243,7 @@ Future<void> tvApplyPic(Player pl, [int? pic, bool live = false]) async {
     final dynamic p = pl.platform;
     if (p == null) return;
     final v = List<String>.of(_tvPicVals[pic ?? tvPicGet()]);
-    if (live) v[4] = 'bilinear';
+    if (live) v[4] = 'catmull_rom';
     const keys = ['saturation', 'contrast', 'brightness', 'gamma', 'scale'];
     for (var i = 0; i < keys.length; i++) {
       try {
