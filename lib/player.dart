@@ -752,10 +752,10 @@ class _PlayerState extends State<PlayerScreen> {
                   }),
               ListTile(
                   leading: const Icon(Icons.translate),
-                  title: const Text('Gemini API anahtarı (çeviri)'),
+                  title: const Text('Groq API anahtarı (çeviri)'),
                   onTap: () {
                     Navigator.pop(c);
-                    SubStyle.keyDialog(context, 'gemini_key', 'Gemini API anahtarı');
+                    SubStyle.keyDialog(context, 'groq_key', 'Groq API anahtarı');
                   }),
               if (t.subtitle.length <= 2)
                 const ListTile(subtitle: Text('Bu yayında gömülü altyazı yok')),

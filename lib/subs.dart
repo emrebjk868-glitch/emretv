@@ -13,48 +13,77 @@ import 'intro.dart';
 class Subs {
 
   static String dbg = '';
-  static String? get gkey => Store.prefs.getString('gemini_key');
+  static String? get gkey => Store.prefs.getString('groq_key');
 
-  static Future<List<String>?> _gem(List<String> part) async {
-    final k = gkey ?? '';
-    final model = Store.prefs.getString('gemini_model') ?? 'gemini-2.5-flash';
-    final prompt = 'Bu JSON dizisi bir dizinin İngilizce altyazı satırlarıdır. '
-        'Her öğeyi doğal ve akıcı Türkçeye çevir. Aynı sayıda öğeli bir JSON dizisi döndür, başka bir şey yazma.\n'
-        '${jsonEncode(part)}';
-    for (var t = 0; t < 2; t++) {
+  static final Map<String, Future<String?>> _run = {};
+
+  static Future<Map<int, String>?> _chat(
+      Map<int, String> part, void Function(String) say) async {
+    final body = jsonEncode({
+      'model': Store.prefs.getString('groq_model') ?? 'openai/gpt-oss-120b',
+      'temperature': 0.2,
+      'reasoning_effort': 'low',
+      'include_reasoning': false,
+      'response_format': {'type': 'json_object'},
+      'messages': [
+        {
+          'role': 'system',
+          'content': 'Dizi altyazısını İngilizceden doğal, akıcı Türkçeye çevir. '
+              'Özel isimleri çevirme. Yalnız JSON döndür: aynı anahtarlar, değerler Türkçe.'
+        },
+        {
+          'role': 'user',
+          'content': jsonEncode(part.map((k, v) => MapEntry('$k', v)))
+        }
+      ]
+    });
+    var bad = 0, wait = 0;
+    while (bad < 3 && wait < 8) {
       try {
-        final u = Uri.https('generativelanguage.googleapis.com',
-            '/v1beta/models/$model:generateContent', {'key': k});
         final r = await http
-            .post(u,
-                headers: {'Content-Type': 'application/json'},
-                body: jsonEncode({
-                  'contents': [
-                    {'parts': [{'text': prompt}]}
-                  ],
-                  'generationConfig': {
-                    'temperature': 0.2,
-                    'responseMimeType': 'application/json'
-                  }
-                }))
+            .post(Uri.https('api.groq.com', '/openai/v1/chat/completions'),
+                headers: {
+                  'Authorization': 'Bearer $gkey',
+                  'Content-Type': 'application/json'
+                },
+                body: body)
             .timeout(const Duration(seconds: 90));
-        if (r.statusCode != 200) {
-          dbg = 'Gemini ${r.statusCode}';
+        final j = jsonDecode(utf8.decode(r.bodyBytes));
+        if (r.statusCode == 429) {
+          wait++;
+          dbg = 'Groq 429: ${j['error']?['message']}';
+          final s = double.tryParse(r.headers['retry-after'] ?? '') ?? 20;
+          if (s > 120) return null;
+          say('Groq sınırı, ${s.ceil()} sn bekleniyor...');
+          await Future.delayed(Duration(seconds: s.ceil() + 1));
           continue;
         }
-        final j = jsonDecode(utf8.decode(r.bodyBytes));
-        final txt = j['candidates'][0]['content']['parts'][0]['text'] as String;
-        final l = (jsonDecode(txt) as List).map((e) => '$e').toList();
-        if (l.length == part.length) return l;
-        dbg = 'Gemini satir sayisi uymadi';
+        if (r.statusCode != 200) {
+          dbg = 'Groq ${r.statusCode}: ${j['error']?['message']}';
+          if (r.statusCode == 401 || r.statusCode == 403) return null;
+          bad++;
+          continue;
+        }
+        final m = jsonDecode(j['choices'][0]['message']['content'] as String) as Map;
+        if (part.keys.every((k) => m['$k'] != null)) {
+          return {for (final k in part.keys) k: '${m['$k']}'};
+        }
+        dbg = 'Groq eksik satir';
+        bad++;
       } catch (e) {
-        dbg = 'Gemini: ${'$e'.split(', uri').first}';
+        dbg = 'Groq: ${'$e'.split(', uri').first}';
+        bad++;
       }
     }
     return null;
   }
 
   static Future<String?> translated(
+          Item it, String? series, void Function(String) say) =>
+      _run[it.key] ??=
+          _translate(it, series, say).whenComplete(() => _run.remove(it.key));
+
+  static Future<String?> _translate(
       Item it, String? series, void Function(String) say) async {
     final dir = Directory('${Directory.systemTemp.path}/emretv_subs');
     final f = File('${dir.path}/${it.key}_trgem.srt');
@@ -70,35 +99,37 @@ class Subs {
       texts.add(ls.sublist(ti + 1).join('\n'));
     }
     if (texts.isEmpty) return null;
-    final out = List<String>.from(texts);
-    const n = 70;
-    final starts = [for (var i = 0; i < texts.length; i += n) i];
-    var ok = 0, done = 0;
-    for (var g = 0; g < starts.length; g += 4) {
-      await Future.wait(starts.skip(g).take(4).map((st) async {
-        final part = texts.sublist(st, math.min(st + n, texts.length));
-        final tr = await _gem(part);
-        if (tr != null) {
-          ok++;
-          for (var i = 0; i < part.length; i++) {
-            out[st + i] = tr[i];
-          }
-        }
-        done++;
-      }));
-      say('Çeviri %${(done * 100 / starts.length).round()}');
+    await dir.create(recursive: true);
+    final pf = File('${dir.path}/${it.key}_part.json');
+    final done = <int, String>{};
+    try {
+      (jsonDecode(await pf.readAsString()) as Map)
+          .forEach((k, v) => done[int.parse('$k')] = '$v');
+    } catch (_) {}
+    const n = 40;
+    for (var s = 0; s < texts.length; s += n) {
+      final part = {
+        for (var i = s; i < math.min(s + n, texts.length); i++)
+          if (!done.containsKey(i)) i: texts[i]
+      };
+      if (part.isEmpty) continue;
+      final tr = await _chat(part, say);
+      if (tr == null) break;
+      done.addAll(tr);
+      await pf.writeAsString(
+          jsonEncode(done.map((k, v) => MapEntry('$k', v))));
+      say('Çeviri %${(done.length * 100 / texts.length).round()}');
     }
-    if (ok == 0) return null;
+    if (done.isEmpty) return null;
+    if (done.length < texts.length) say('Çeviri yarım: $dbg');
     final sb = StringBuffer();
-    for (var i = 0; i < out.length; i++) {
-      sb.write('${i + 1}\n${times[i]}\n${out[i]}\n\n');
+    for (var i = 0; i < texts.length; i++) {
+      sb.write('${i + 1}\n${times[i]}\n${done[i] ?? texts[i]}\n\n');
     }
-    if (ok == starts.length) {
-      await dir.create(recursive: true);
-      await f.writeAsString(sb.toString());
-    }
+    if (done.length == texts.length) await f.writeAsString(sb.toString());
     return sb.toString();
   }
+
   static String? get key => Store.prefs.getString('subdl_key');
 
   static String decode(List<int> b) {
