@@ -64,7 +64,21 @@ class Subs {
     }
     final tk = await Store.tmdbKey();
     if (tk == null) return null;
-    final r = await Tmdb(tk).search(p?.show ?? it.title);
+    final nm = (p?.show ?? it.title)
+        .replaceAll(RegExp(r'\s*[\[\(][^\]\)]*[\]\)]'), '')
+        .trim();
+    dynamic r;
+    for (var i = 0; i < 3 && r == null; i++) {
+      try {
+        r = await Tmdb(tk).search(nm);
+      } catch (_) {
+        await Future.delayed(const Duration(seconds: 2));
+      }
+    }
+    if (r == null) {
+      dbg = 'TMDB baglanti hatasi';
+      return null;
+    }
     final c = r.where((e) => e.tv == tv).toList();
     if (c.isEmpty) {
       dbg = 'TMDB bulunamadi: ${p?.show ?? it.title}';

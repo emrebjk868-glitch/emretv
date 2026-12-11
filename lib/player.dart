@@ -570,7 +570,7 @@ class _PlayerState extends State<PlayerScreen> {
       await player.setSubtitleTrack(SubtitleTrack.data(t));
       say('Türkçe altyazı yüklendi');
     } catch (e) {
-      if (force) say('Hata: $e');
+      if (force) say('Hata: ${'$e'.split(', uri').first}');
     }
   }
 
