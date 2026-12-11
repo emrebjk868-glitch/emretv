@@ -393,6 +393,14 @@ class _TvFullState extends State<_TvFull> {
   bool show = true;
   String quality = '';
   StreamSubscription? hs;
+  int _pic = tvPicGet();
+
+  void _cyc(int d) {
+    _pic = (_pic + d + tvPicNames.length) % tvPicNames.length;
+    Store.prefs.setInt('tv_pic', _pic);
+    tvApplyPic(widget.o.player, _pic, true);
+    _flash();
+  }
 
   @override
   void initState() {
@@ -441,6 +449,14 @@ class _TvFullState extends State<_TvFull> {
         k == LogicalKeyboardKey.channelDown ||
         k == LogicalKeyboardKey.pageUp) {
       _zap(-1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      _cyc(1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      _cyc(-1);
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) {
@@ -496,7 +512,7 @@ class _TvFullState extends State<_TvFull> {
                   child: AnimatedOpacity(
                       opacity: show ? 1 : 0,
                       duration: const Duration(milliseconds: 250),
-                      child: Text('▲▼ kanal değiştir   •   Geri: listeye dön',
+                      child: Text('◀▶ görüntü: ${tvPicNames[_pic]}   •   ▲▼ kanal değiştir   •   Geri: listeye dön',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               color: Colors.white70,
