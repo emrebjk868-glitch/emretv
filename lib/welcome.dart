@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'btns.dart';
 import 'screens.dart';
+import 'store.dart';
 
 class WelcomeScreen extends StatefulWidget {
   final Xtream x;
@@ -41,6 +42,111 @@ class _WelcomeState extends State<WelcomeScreen>
   void dispose() {
     _c.dispose();
     super.dispose();
+  }
+
+    Future<void> _accounts() async {
+    final list = await Store.accounts();
+    if (!mounted) return;
+    final curId = Store.accId(widget.x);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF121214),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 8, bottom: 8),
+                child: Text('Hesaplar',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final a in list)
+                      ListTile(
+                        leading: Icon(
+                            a['id'] == curId
+                                ? Icons.check_circle
+                                : Icons.account_circle_outlined,
+                            color: a['id'] == curId
+                                ? const Color(0xFFE0314B)
+                                : Colors.white54),
+                        title: Text('${a['u']}'),
+                        subtitle: Text(
+                            '${a['s']}'.replaceFirst(RegExp(r'^https?://'), ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                        onTap: () async {
+                          Navigator.pop(ctx);
+                          await Store.switchTo('${a['id']}');
+                          _go(HomeScreen(
+                              Xtream('${a['s']}', '${a['u']}', '${a['p']}')));
+                        },
+                        trailing: IconButton(
+                          tooltip: 'Sil',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            final ok = await showDialog<bool>(
+                              context: ctx,
+                              builder: (d) => AlertDialog(
+                                title: const Text('Hesabı sil'),
+                                content: Text(
+                                    '"${a['u']}" hesabı ve bu hesaba ait favoriler ile devam bilgisi silinsin mi?'),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(d, false),
+                                      child: const Text('Vazgeç')),
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(d, true),
+                                      child: const Text('Sil')),
+                                ],
+                              ),
+                            );
+                            if (ok != true) return;
+                            final nx = await Store.removeAccount('${a['id']}');
+                            if (!mounted) return;
+                            Navigator.pop(ctx);
+                            if (nx == null) {
+                              _go(const LoginScreen());
+                            } else if (a['id'] == curId) {
+                              _go(WelcomeScreen(nx));
+                            } else {
+                              _accounts();
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      shape: const StadiumBorder()),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _go(const LoginScreen());
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text('Hesap ekle'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _go(Widget w) {
@@ -182,7 +288,7 @@ class _WelcomeState extends State<WelcomeScreen>
                               minimumSize: const Size.fromHeight(50),
                               shape: const StadiumBorder(),
                               side: const BorderSide(color: Colors.white24)),
-                          onPressed: () => _go(const LoginScreen()),
+                          onPressed: _accounts,
                           icon: const Icon(Icons.manage_accounts_outlined,
                               size: 20),
                           label: const Text('Hesabı değiştir'))),

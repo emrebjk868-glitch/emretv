@@ -20,7 +20,7 @@ class Store {
     }
   }
 
-  static Future<void> save(Xtream x) => _secure.write(
+  static Future<void> _saveRaw(Xtream x) => _secure.write(
       key: 'account',
       value: jsonEncode({'s': x.server, 'u': x.user, 'p': x.pass}));
 
@@ -36,7 +36,7 @@ class Store {
       _secure.write(key: 'tmdb', value: k);
   static Future<void> clearTmdbKey() => _secure.delete(key: 'tmdb');
 
-  static Future<void> logout() async {
+  static Future<void> _logoutRaw() async {
     await _secure.delete(key: 'account');
     await prefs.clear();
   }
@@ -118,4 +118,155 @@ class Store {
 
   static Future<void> setLastLive(Item i) =>
       prefs.setString('lastlive', jsonEncode(i.toJson()));
+
+  // ---- COKLU_HESAP ----
+  static const _perKeys = ['fav', 'recent', 'lastlive'];
+  static const _perPfx = ['pos_', 'dur_', 'hid_'];
+  static bool _isPer(String k) =>
+      _perKeys.contains(k) || _perPfx.any((p) => k.startsWith(p));
+
+  static String accId(Xtream x) => '${x.server}|${x.user}';
+
+  static Future<List<Map<String, dynamic>>> _readAccs() async {
+    try {
+      final s = await _secure.read(key: 'accounts');
+      if (s == null) return <Map<String, dynamic>>[];
+      return (jsonDecode(s) as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  static Future<void> _writeAccs(List<Map<String, dynamic>> l) =>
+      _secure.write(key: 'accounts', value: jsonEncode(l));
+
+  static Future<String?> _activeId() async {
+    try {
+      return await _secure.read(key: 'active_acc');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> accounts() async {
+    var l = await _readAccs();
+    if (l.isEmpty) {
+      final x = await account();
+      if (x != null) {
+        l = <Map<String, dynamic>>[
+          {'id': accId(x), 's': x.server, 'u': x.user, 'p': x.pass}
+        ];
+        await _writeAccs(l);
+        await _secure.write(key: 'active_acc', value: accId(x));
+      }
+    }
+    return l;
+  }
+
+  static Future<void> _stash(String id) async {
+    final m = <String, dynamic>{};
+    for (final k in prefs.getKeys().where(_isPer).toList()) {
+      m[k] = prefs.get(k);
+      await prefs.remove(k);
+    }
+    await prefs.setString('accdata_$id', jsonEncode(m));
+  }
+
+  static Future<void> _restore(String id) async {
+    final s = prefs.getString('accdata_$id');
+    if (s == null) return;
+    try {
+      final m = Map<String, dynamic>.from(jsonDecode(s) as Map);
+      for (final e in m.entries) {
+        final v = e.value;
+        if (v is List) {
+          await prefs.setStringList(e.key, v.map((x) => '$x').toList());
+        } else if (v is bool) {
+          await prefs.setBool(e.key, v);
+        } else if (v is int) {
+          await prefs.setInt(e.key, v);
+        } else if (v is double) {
+          await prefs.setDouble(e.key, v);
+        } else if (v is String) {
+          await prefs.setString(e.key, v);
+        }
+      }
+    } catch (_) {}
+    await prefs.remove('accdata_$id');
+  }
+
+  static Future<void> save(Xtream x) async {
+    final l = await accounts();
+    final id = accId(x);
+    final cur = await _activeId();
+    final i = l.indexWhere((a) => a['id'] == id);
+    if (cur != null && cur != id) {
+      await _stash(cur);
+      if (i >= 0) await _restore(id);
+    }
+    final rec = <String, dynamic>{
+      'id': id,
+      's': x.server,
+      'u': x.user,
+      'p': x.pass
+    };
+    if (i >= 0) {
+      l[i] = rec;
+    } else {
+      l.add(rec);
+    }
+    await _writeAccs(l);
+    await _secure.write(key: 'active_acc', value: id);
+    await _saveRaw(x);
+  }
+
+  static Future<void> switchTo(String id) async {
+    final l = await accounts();
+    final i = l.indexWhere((a) => a['id'] == id);
+    if (i < 0) return;
+    final cur = await _activeId();
+    if (cur == id) return;
+    if (cur != null) await _stash(cur);
+    await _restore(id);
+    await _secure.write(key: 'active_acc', value: id);
+    await _saveRaw(Xtream(l[i]['s'], l[i]['u'], l[i]['p']));
+  }
+
+  static Future<Xtream?> removeAccount(String id) async {
+    final l = await accounts();
+    final cur = await _activeId();
+    l.removeWhere((a) => a['id'] == id);
+    await prefs.remove('accdata_$id');
+    if (cur == id) {
+      for (final k in prefs.getKeys().where(_isPer).toList()) {
+        await prefs.remove(k);
+      }
+      if (l.isEmpty) {
+        await _secure.delete(key: 'accounts');
+        await _secure.delete(key: 'active_acc');
+        await _logoutRaw();
+        return null;
+      }
+      await _writeAccs(l);
+      final n = l.first;
+      await _restore(n['id']);
+      await _secure.write(key: 'active_acc', value: n['id']);
+      final x = Xtream(n['s'], n['u'], n['p']);
+      await _saveRaw(x);
+      return x;
+    }
+    await _writeAccs(l);
+    return await account();
+  }
+
+  static Future<void> logout() async {
+    final cur = await _activeId();
+    if (cur == null) {
+      await _logoutRaw();
+      return;
+    }
+    await removeAccount(cur);
+  }
 }
