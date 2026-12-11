@@ -1,0 +1,175 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:media_kit_video/media_kit_video.dart';
+import 'api.dart';
+import 'store.dart';
+import 'tmdb.dart';
+import 'intro.dart';
+
+class Subs {
+  static String? get key => Store.prefs.getString('subdl_key');
+
+  static String decode(List<int> b) {
+    try {
+      return utf8.decode(b);
+    } on FormatException {
+      return latin1.decode(b).replaceAll('ð', 'ğ').replaceAll('þ', 'ş').replaceAll('ý', 'ı').replaceAll('Ð', 'Ğ').replaceAll('Þ', 'Ş').replaceAll('Ý', 'İ');
+    }
+  }
+
+  static List<int>? unzip(List<int> z, int? ep) {
+    final d = Uint8List.fromList(z);
+    final bd = ByteData.sublistView(d);
+    int u16(int o) => bd.getUint16(o, Endian.little);
+    int u32(int o) => bd.getUint32(o, Endian.little);
+    var e = d.length - 22;
+    while (e >= 0 && u32(e) != 0x06054b50) e--;
+    if (e < 0) return null;
+    var p = u32(e + 16);
+    final found = <String, List<int>>{};
+    for (var i = 0; i < u16(e + 10); i++) {
+      final nl = u16(p + 28), xl = u16(p + 30), cl = u16(p + 32);
+      final name = latin1.decode(d.sublist(p + 46, p + 46 + nl)).toLowerCase();
+      final m = u16(p + 10), cs = u32(p + 20), lo = u32(p + 42);
+      p += 46 + nl + xl + cl;
+      if (!name.endsWith('.srt')) continue;
+      final s = lo + 30 + u16(lo + 26) + u16(lo + 28);
+      final raw = d.sublist(s, s + cs);
+      found[name] = m == 0 ? raw : ZLibCodec(raw: true).decode(raw);
+    }
+    if (found.isEmpty) return null;
+    if (found.length == 1 || ep == null) return found.values.first;
+    final re = RegExp('[ex]0*$ep(?!\\d)');
+    for (final k in found.keys) {
+      if (re.hasMatch(k)) return found[k];
+    }
+    return null;
+  }
+
+  static Future<String?> fetch(Item it, String? series) async {
+    final k = key;
+    if (k == null || k.isEmpty) return null;
+    final dir = Directory('${Directory.systemTemp.path}/emretv_subs');
+    final f = File('${dir.path}/${it.key}.srt');
+    if (await f.exists()) return decode(await f.readAsBytes());
+    final p = IntroSvc.parse(it, series);
+    final tv = it.kind == Kind.series;
+    if (tv && p == null) return null;
+    final tk = await Store.tmdbKey();
+    if (tk == null) return null;
+    final r = await Tmdb(tk).search(p?.show ?? it.title);
+    final c = r.where((e) => e.tv == tv).toList();
+    if (c.isEmpty) return null;
+    final q = {
+      'api_key': k,
+      'tmdb_id': '${c.first.id}',
+      'languages': 'TR',
+      'type': tv ? 'tv' : 'movie',
+      'subs_per_page': '10',
+      if (tv) 'season_number': '${p!.s}',
+      if (tv) 'episode_number': '${p!.e}',
+    };
+    final u = Uri.https('api.subdl.com', '/api/v1/subtitles', q);
+    final h = await http.get(u).timeout(const Duration(seconds: 10));
+    final j = jsonDecode(utf8.decode(h.bodyBytes));
+    final l = (j['subtitles'] as List?) ?? [];
+    for (final s in l.take(4)) {
+      try {
+        final path = s['url'] as String?;
+        if (path == null) continue;
+        final rr = await http.get(Uri.parse('https://dl.subdl.com$path')).timeout(const Duration(seconds: 20));
+        if (rr.statusCode != 200) continue;
+        List<int>? b = rr.bodyBytes;
+        if (b.length > 2 && b[0] == 0x50 && b[1] == 0x4b) b = unzip(b, p?.e);
+        if (b == null) continue;
+        await dir.create(recursive: true);
+        await f.writeAsBytes(b);
+        return decode(b);
+      } catch (_) {}
+    }
+    return null;
+  }
+}
+
+class SubStyle {
+  static const List<Color> cols = [Colors.white, Colors.yellow, Colors.cyanAccent];
+  static const List<Color> bgs = [Colors.transparent, Color(0x99000000), Colors.black];
+  static int _i(String k, int d) => Store.prefs.getInt(k) ?? d;
+  static double _d(String k, double d) => Store.prefs.getDouble(k) ?? d;
+
+  static SubtitleViewConfiguration cfg(bool tv) => SubtitleViewConfiguration(
+        style: TextStyle(
+          fontSize: _d('sub_size', tv ? 44 : 26),
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+          color: cols[_i('sub_col', 0)],
+          backgroundColor: bgs[_i('sub_bg', 1)],
+          shadows: _i('sub_sh', 1) == 1
+              ? const [Shadow(blurRadius: 4, color: Colors.black, offset: Offset(1, 1))]
+              : null,
+        ),
+        textAlign: TextAlign.center,
+        padding: EdgeInsets.fromLTRB(24, 0, 24, _d('sub_pos', 36)),
+      );
+
+  static void keyDialog(BuildContext ctx) {
+    final t = TextEditingController(text: Subs.key ?? '');
+    showDialog(
+        context: ctx,
+        builder: (c) => AlertDialog(
+                title: const Text('Subdl API anahtarı'),
+                content: TextField(controller: t),
+                actions: [
+                  TextButton(
+                      onPressed: () {
+                        Store.prefs.setString('subdl_key', t.text.trim());
+                        Navigator.pop(c);
+                      },
+                      child: const Text('Kaydet'))
+                ]));
+  }
+
+  static void menu(BuildContext ctx, bool tv, VoidCallback ch) {
+    showModalBottomSheet(
+        context: ctx,
+        isScrollControlled: true,
+        builder: (c) => StatefulBuilder(builder: (c, set) {
+              void sv(String k, num v) {
+                if (v is int) {
+                  Store.prefs.setInt(k, v);
+                } else {
+                  Store.prefs.setDouble(k, v.toDouble());
+                }
+                set(() {});
+                ch();
+              }
+
+              Widget chips(String k, int d, List<String> n) =>
+                  Wrap(spacing: 8, children: [
+                    for (var i = 0; i < n.length; i++)
+                      ChoiceChip(
+                          label: Text(n[i]),
+                          selected: _i(k, d) == i,
+                          onSelected: (_) => sv(k, i)),
+                  ]);
+              final sz = _d('sub_size', tv ? 44 : 26);
+              final ps = _d('sub_pos', 36);
+              return SafeArea(
+                  child: ListView(padding: const EdgeInsets.all(16), children: [
+                Text('Punto: ${sz.round()}'),
+                Slider(min: 14, max: 70, value: sz.clamp(14, 70).toDouble(), onChanged: (v) => sv('sub_size', v)),
+                Text('Alttan yükseklik: ${ps.round()}'),
+                Slider(min: 0, max: 160, value: ps.clamp(0, 160).toDouble(), onChanged: (v) => sv('sub_pos', v)),
+                const Text('Renk'),
+                chips('sub_col', 0, ['Beyaz', 'Sarı', 'Mavi']),
+                const Text('Arka plan'),
+                chips('sub_bg', 1, ['Yok', 'Yarı saydam', 'Siyah']),
+                const Text('Gölge'),
+                chips('sub_sh', 1, ['Kapalı', 'Açık']),
+              ]));
+            }));
+  }
+}

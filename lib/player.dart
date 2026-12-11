@@ -11,6 +11,7 @@ import 'store.dart';
 import 'extras.dart';
 import 'intro.dart';
 import 'title_logo.dart';
+import 'subs.dart';
 
 class PlayerScreen extends StatefulWidget {
   final String url;
@@ -547,6 +548,30 @@ class _PlayerState extends State<PlayerScreen> {
     Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p, total);
   }
 
+  Future<void> autoSub([bool force = false]) async {
+    try {
+      if (!force) {
+        if (RegExp('dublaj', caseSensitive: false)
+            .hasMatch(widget.item.name)) return;
+        await Future.delayed(const Duration(seconds: 4));
+        if (closed || !mounted) return;
+        if (player.state.tracks.subtitle.length > 2) return;
+      }
+      if ((Subs.key ?? '').isEmpty) {
+        if (force) say('Önce Subdl anahtarını gir');
+        return;
+      }
+      final t = await Subs.fetch(widget.item, widget.seriesTitle);
+      if (closed || !mounted) return;
+      if (t == null) {
+        if (force) say('Türkçe altyazı bulunamadı');
+        return;
+      }
+      await player.setSubtitleTrack(SubtitleTrack.data(t));
+      say('Türkçe altyazı yüklendi');
+    } catch (_) {}
+  }
+
   Future<void> loadSubtitle() async {
     final f = await openFile();
     if (f == null || closed) return;
@@ -613,6 +638,7 @@ class _PlayerState extends State<PlayerScreen> {
     }
     if (closed) return;
     if (!live) findIntro();
+    if (!live) autoSub();
     if (!live && saved <= 10) {
       setState(() => introShow = true);
       introTimer = Timer(const Duration(seconds: 12), () {
@@ -671,6 +697,9 @@ class _PlayerState extends State<PlayerScreen> {
         id == 'no' ? 'Kapalı' : id == 'auto' ? 'Otomatik' : title ?? lang ?? id;
     showModalBottomSheet(
         context: context,
+        isScrollControlled: true,
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.95),
         builder: (c) => ListView(children: [
               ListTile(
                   leading: const Icon(Icons.folder_open),
@@ -678,6 +707,27 @@ class _PlayerState extends State<PlayerScreen> {
                   onTap: () {
                     Navigator.pop(c);
                     loadSubtitle();
+                  }),
+              ListTile(
+                  leading: const Icon(Icons.auto_awesome),
+                  title: const Text('Türkçe altyazıyı otomatik bul'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    autoSub(true);
+                  }),
+              ListTile(
+                  leading: const Icon(Icons.text_fields),
+                  title: const Text('Altyazı ayarları (punto, renk)'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    SubStyle.menu(context, UiX.tv, () => setState(() {}));
+                  }),
+              ListTile(
+                  leading: const Icon(Icons.key),
+                  title: const Text('Subdl API anahtarı'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    SubStyle.keyDialog(context);
                   }),
               if (t.subtitle.length <= 2)
                 const ListTile(subtitle: Text('Bu yayında gömülü altyazı yok')),
@@ -753,6 +803,7 @@ class _PlayerState extends State<PlayerScreen> {
                 controller: controller,
                 fit: fits[fit],
                 filterQuality: FilterQuality.medium,
+                subtitleViewConfiguration: SubStyle.cfg(UiX.tv),
                 controls: (UiX.tv || _inPip) ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
