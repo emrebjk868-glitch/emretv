@@ -52,9 +52,25 @@ class Store {
     await prefs.clear();
   }
 
-  static List<Item> favorites() => (prefs.getStringList('fav') ?? [])
-      .map((s) => Item.fromJson(jsonDecode(s)))
-      .toList();
+  static List<String>? _favRaw, _recRaw;
+  static List<Item>? _favC, _recC;
+
+  static bool _same(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static List<Item> favorites() {
+    final raw = prefs.getStringList('fav') ?? <String>[];
+    if (_favC == null || !_same(raw, _favRaw!)) {
+      _favC = raw.map((s) => Item.fromJson(jsonDecode(s))).toList();
+      _favRaw = List.of(raw);
+    }
+    return List.of(_favC!);
+  }
 
   static bool isFavorite(Item i) => favorites().any((f) => f.key == i.key);
 
@@ -101,9 +117,14 @@ class Store {
     }
   }
 
-  static List<Item> recent() => (prefs.getStringList('recent') ?? [])
-      .map((s) => Item.fromJson(jsonDecode(s)))
-      .toList();
+  static List<Item> recent() {
+    final raw = prefs.getStringList('recent') ?? <String>[];
+    if (_recC == null || !_same(raw, _recRaw!)) {
+      _recC = raw.map((s) => Item.fromJson(jsonDecode(s))).toList();
+      _recRaw = List.of(raw);
+    }
+    return List.of(_recC!);
+  }
 
   static Set<String> hidden(Kind k) =>
       (prefs.getStringList('hid_${k.name}') ?? []).toSet();

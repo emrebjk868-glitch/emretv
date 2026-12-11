@@ -56,7 +56,7 @@ class _TvWelcomeState extends State<TvWelcome>
       decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           color: const Color(0xFF1A1014)),
-      child: Image.network(u,
+      child: tvNet(u,
           fit: BoxFit.cover,
           cacheWidth: 280,
           errorBuilder: (_, __, ___) => const SizedBox()));
@@ -120,7 +120,7 @@ class _TvWelcomeState extends State<TvWelcome>
                   boxShadow: [
                     BoxShadow(
                         color: Color(f ? 0xCCE50914 : main ? 0x55E50914 : 0x00000000),
-                        blurRadius: f ? 28 : 14,
+                        blurRadius: f ? 16 : 8,
                         offset: const Offset(0, 6))
                   ]),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [

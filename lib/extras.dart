@@ -9,12 +9,19 @@ class Refresh {
 }
 
 class Extras {
+  static final _re4k = RegExp(r'\b(4k|uhd|2160p?)\b');
+  static final _reHdr = RegExp(r'\b(hdr|hdr10|dolby ?vision)\b');
+  static final _reDub = RegExp(r'dublaj|\btr ?dub');
+  static final Expando<List<String>> _bc = Expando<List<String>>();
+
   static List<String> badges(Item i) {
+    final c = _bc[i];
+    if (c != null) return c;
     final n = i.name.toLowerCase();
-    return [
-      if (RegExp(r'\b(4k|uhd|2160p?)\b').hasMatch(n)) '4K',
-      if (RegExp(r'\b(hdr|hdr10|dolby ?vision)\b').hasMatch(n)) 'HDR',
-      if (RegExp(r'dublaj|\btr ?dub').hasMatch(n)) 'DUBLAJ',
+    return _bc[i] = [
+      if (_re4k.hasMatch(n)) '4K',
+      if (_reHdr.hasMatch(n)) 'HDR',
+      if (_reDub.hasMatch(n)) 'DUBLAJ',
     ];
   }
 

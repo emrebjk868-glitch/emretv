@@ -72,7 +72,7 @@ class _WideImgState extends State<_WideImg> {
   Widget build(BuildContext context) {
     final u = _url;
     if (u == null || u.isEmpty) return _img(context, widget.item, wide: true);
-    return Image.network(u,
+    return tvNet(u,
         fit: BoxFit.cover,
         cacheWidth: 780,
         filterQuality: FilterQuality.medium,

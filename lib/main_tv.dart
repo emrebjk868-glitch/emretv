@@ -13,11 +13,13 @@ import 'screens.dart';
 import 'store.dart';
 import 'extras.dart';
 import 'tmdb.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'notify.dart';
 part 'tv_live.dart';
 part 'tv_login.dart';
 part 'tv_extra.dart';
 part 'tv_wide.dart';
+part 'tv_img.dart';
 part 'tv_welcome.dart';
 
 String _tvBuildUrl(Xtream x, Item item) {
@@ -230,7 +232,7 @@ Widget _img(BuildContext c, Item i, {bool wide = false, double w = 150}) {
     return Container(
         color: const Color(0xFF1A1C24),
         padding: const EdgeInsets.all(8),
-        child: Image.network(i.icon,
+        child: tvNet(i.icon,
             fit: BoxFit.contain,
             cacheWidth: 320,
             gaplessPlayback: true,
@@ -340,7 +342,7 @@ class _TvPosterImgState extends State<_TvPosterImg> {
   Widget build(BuildContext context) {
     final src = _src;
     if (src.isEmpty) return widget.ph();
-    return Image.network(hiRes(src, widget.cw > 480 ? 'w780' : 'w500'),
+    return tvNet(hiRes(src, widget.cw > 480 ? 'w780' : 'w500'),
         key: ValueKey('$src#$_try'),
         fit: BoxFit.cover,
         cacheWidth: widget.cw,
@@ -713,7 +715,7 @@ class _TvHeroState extends State<TvHero> {
                   boxShadow: [
                     BoxShadow(
                         color: Color(f ? 0xCCE50914 : 0x55E50914),
-                        blurRadius: f ? 28 : 14,
+                        blurRadius: f ? 16 : 8,
                         offset: const Offset(0, 6))
                   ]),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -748,13 +750,13 @@ class _TvHeroState extends State<TvHero> {
             alignment: Alignment.centerRight,
             child: Padding(
                 padding: EdgeInsets.only(right: _s(context, 90)),
-                child: Image.network(hiRes(item.icon, 'w780'),
+                child: tvNet(hiRes(item.icon, 'w780'),
                     fit: BoxFit.contain,
                     cacheWidth: 780,
                     filterQuality: FilterQuality.medium,
                     errorBuilder: (_, __, ___) => const SizedBox())));
     if (h.backdrop.isEmpty) return SizedBox.expand(child: poster());
-    return Image.network(h.backdrop,
+    return tvNet(h.backdrop,
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         width: double.infinity,
@@ -774,31 +776,12 @@ class _TvHeroState extends State<TvHero> {
     return TvRowNav(builder: (c0, _) => SizedBox(
             height: _s(context, 430),
             child: Stack(fit: StackFit.expand, children: [
-              ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
-                      stops: [0.0, 0.55, 1.0]).createShader(r),
-                  child: Stack(fit: StackFit.expand, children: [
+              Stack(fit: StackFit.expand, children: [
                     AnimatedSwitcher(
                         duration: const Duration(milliseconds: 500),
                         child: KeyedSubtree(
                       key: ValueKey(item.key),
-                      child: ShaderMask(
-                          blendMode: BlendMode.dstIn,
-                          shaderCallback: (r) => const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                Color(0xFF000000),
-                                Color(0xFF000000),
-                                Color(0x00000000)
-                              ],
-                                  stops: [0, 0.55, 1])
-                              .createShader(r),
-                          child: _background(item, h)))),
+                      child: _background(item, h))),
                     const DecoratedBox(
                         decoration: BoxDecoration(
                             gradient: LinearGradient(colors: [
@@ -810,7 +793,14 @@ class _TvHeroState extends State<TvHero> {
                       0.38,
                       0.75
                     ]))),
-                  ])),
+                    DecoratedBox(
+                        decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [const Color(0x00000000), _bg],
+                                stops: const [0.55, 1.0]))),
+                  ]),
               Positioned(
                   left: _s(context, 40),
                   top: _s(context, 56),
@@ -1254,7 +1244,7 @@ class _TvSearchState extends State<TvSearch> {
                                                 borderRadius:
                                                     BorderRadius.circular(10),
                                                 child: SizedBox.expand(
-                                                    child: Image.network(
+                                                    child: tvNet(
                                                         t.posterUrl,
                                                         fit: BoxFit.cover,
                                                         cacheWidth: 380,
@@ -1781,5 +1771,5 @@ class _TvFade extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
           Animation<double> animation, Animation<double> secondary, Widget child) =>
-      FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child);
+      child;
 }

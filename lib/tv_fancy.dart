@@ -250,12 +250,11 @@ class _TvFxDetailState extends State<TvFxDetail> {
         body: Stack(children: [
           if (i.icon.isNotEmpty)
             Positioned.fill(
-                child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                    child: Image.network(i.icon,
-                        fit: BoxFit.cover,
-                        cacheWidth: 320,
-                        errorBuilder: (_, __, ___) => const SizedBox()))),
+                child: Image.network(i.icon,
+                    fit: BoxFit.cover,
+                    cacheWidth: 320,
+                    filterQuality: FilterQuality.low,
+                    errorBuilder: (_, __, ___) => const SizedBox())),
           const Positioned.fill(
               child: DecoratedBox(
                   decoration: BoxDecoration(

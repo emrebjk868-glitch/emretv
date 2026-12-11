@@ -1,5 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:http/http.dart' as http;
+
+dynamic _decodeJson(Uint8List b) =>
+    jsonDecode(utf8.decode(b, allowMalformed: true));
 
 enum Kind { live, movie, series }
 
@@ -75,7 +80,9 @@ class Xtream {
         queryParameters: {'username': user, 'password': pass, ...q});
     final r = await http.get(uri).timeout(const Duration(seconds: 60));
     if (r.statusCode != 200) throw Exception('Sunucu hatası ${r.statusCode}');
-    return jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+    final b = r.bodyBytes;
+    if (b.length > 120000) return compute(_decodeJson, b);
+    return _decodeJson(b);
   }
 
   Future<void> login() async {
