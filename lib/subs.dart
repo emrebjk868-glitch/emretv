@@ -10,6 +10,7 @@ import 'tmdb.dart';
 import 'intro.dart';
 
 class Subs {
+  static String dbg = '';
   static String? get key => Store.prefs.getString('subdl_key');
 
   static String decode(List<int> b) {
@@ -57,12 +58,18 @@ class Subs {
     if (await f.exists()) return decode(await f.readAsBytes());
     final p = IntroSvc.parse(it, series);
     final tv = it.kind == Kind.series;
-    if (tv && p == null) return null;
+    if (tv && p == null) {
+      dbg = 'adda SxxExx yok';
+      return null;
+    }
     final tk = await Store.tmdbKey();
     if (tk == null) return null;
     final r = await Tmdb(tk).search(p?.show ?? it.title);
     final c = r.where((e) => e.tv == tv).toList();
-    if (c.isEmpty) return null;
+    if (c.isEmpty) {
+      dbg = 'TMDB bulunamadi: ${p?.show ?? it.title}';
+      return null;
+    }
     final q = {
       'api_key': k,
       'tmdb_id': '${c.first.id}',
@@ -76,6 +83,7 @@ class Subs {
     final h = await http.get(u).timeout(const Duration(seconds: 10));
     final j = jsonDecode(utf8.decode(h.bodyBytes));
     final l = (j['subtitles'] as List?) ?? [];
+    dbg = 'Subdl ${h.statusCode}: ${l.length} sonuc ${j['error'] ?? ''} tmdb ${c.first.id}';
     for (final s in l.take(4)) {
       try {
         final path = s['url'] as String?;
@@ -88,7 +96,9 @@ class Subs {
         await dir.create(recursive: true);
         await f.writeAsBytes(b);
         return decode(b);
-      } catch (_) {}
+      } catch (e) {
+        dbg = 'indirme: $e';
+      }
     }
     return null;
   }

@@ -564,12 +564,14 @@ class _PlayerState extends State<PlayerScreen> {
       final t = await Subs.fetch(widget.item, widget.seriesTitle);
       if (closed || !mounted) return;
       if (t == null) {
-        if (force) say('Türkçe altyazı bulunamadı');
+        if (force) say('Yok: ${Subs.dbg}');
         return;
       }
       await player.setSubtitleTrack(SubtitleTrack.data(t));
       say('Türkçe altyazı yüklendi');
-    } catch (_) {}
+    } catch (e) {
+      if (force) say('Hata: $e');
+    }
   }
 
   Future<void> loadSubtitle() async {
