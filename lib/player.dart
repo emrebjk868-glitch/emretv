@@ -133,7 +133,7 @@ class _PlayerState extends State<PlayerScreen> {
     if (live || closed || nextTimer != null) return;
     if (nextItem == null) return;
     setState(() => nextIn = 8);
-    nextTimer = Timer.periodic(const Duration(seconds: 6), (t) {
+    nextTimer = Timer.periodic(Duration(seconds: UiX.tv ? 1 : 6), (t) {
       if (!mounted) return;
       final n = (nextIn ?? 1) - 1;
       if (n <= 0) {
@@ -371,7 +371,7 @@ class _PlayerState extends State<PlayerScreen> {
               ListTile(leading: const Icon(Icons.subtitles), title: const Text('Ses / Altyazı'),
                   onTap: () { Navigator.pop(c); tracks(); }),
               if (!live)
-                ListTile(leading: const Icon(Icons.skip_next), title: const Text('+85 sn atla'),
+                ListTile(leading: const Icon(Icons.skip_next), title: Text('+${IntroSvc.fallbackSec(widget.item, widget.seriesTitle)} sn atla'),
                     onTap: () { Navigator.pop(c); skipIntro(); }),
               ListTile(leading: const Icon(Icons.bedtime), title: const Text('Uyku zamanlayıcısı'),
                   onTap: () { Navigator.pop(c); sleepMenu(); }),
@@ -444,7 +444,6 @@ class _PlayerState extends State<PlayerScreen> {
             ? const [
                 ['hwdec', 'mediacodec,mediacodec-copy'],
                 ['profile', 'fast'],
-                ['scale', 'spline36'],
                 ['scale', 'spline36'],
                 ['cscale', 'bilinear'],
                 ['dscale', 'mitchell'],
@@ -625,8 +624,24 @@ class _PlayerState extends State<PlayerScreen> {
     if (live) Store.setLastLive(widget.item);
     final saved = live ? 0 : Store.position(widget.item);
     await _tunePlayerQuality();
+    var tvStart = false;
+    if (UiX.tv && saved > 10) {
+      try {
+        await (player.platform as dynamic).setProperty('start', '$saved');
+        tvStart = true;
+      } catch (_) {}
+    }
     await player.open(Media(widget.url));
-    if (saved > 10) {
+    if (tvStart) {
+      say('Kaldığın yerden devam ediliyor');
+      Future.delayed(const Duration(seconds: 8), () async {
+        if (closed || !mounted) return;
+        if (player.state.position.inSeconds < saved - 30) {
+          await player.seek(Duration(seconds: saved));
+        }
+      });
+    }
+    if (saved > 10 && !tvStart) {
       for (var i = 0; i < 100; i++) {
         if (closed) return;
         if (player.state.duration.inSeconds > saved &&
