@@ -250,6 +250,16 @@ class _TvSettingsState extends State<TvSettings> {
     say('PIN kaldırıldı');
   }
 
+  Future<void> _checkNow() async {
+    say('Kontrol ediliyor...');
+    try {
+      final n = await Notifier.check();
+      say(n == 0 ? 'Yeni bölüm yok' : '$n dizide yeni bölüm var');
+    } catch (_) {
+      say('Kontrol edilemedi');
+    }
+  }
+
   Future<void> _logout() async {
     await Store.logout();
     if (!mounted) return;
@@ -290,6 +300,10 @@ class _TvSettingsState extends State<TvSettings> {
               if (!await askPin(context) || !mounted) return;
               Navigator.push(context, MaterialPageRoute(builder: (_) => TvCatManage(widget.x, k)));
             }),
+          _tvBtn(context, 'Yeni bölümleri kontrol et',
+              Icons.notifications_active_rounded, _checkNow),
+          _tvBtn(context, 'Test bildirimi', Icons.notifications_rounded,
+              () => Notifier.test().then(say)),
           _tvBtn(context, 'Çıkış yap', Icons.logout_rounded, _logout,
               danger: true),
         ]),

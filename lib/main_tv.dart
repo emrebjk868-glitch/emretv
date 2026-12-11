@@ -13,6 +13,7 @@ import 'screens.dart';
 import 'store.dart';
 import 'extras.dart';
 import 'tmdb.dart';
+import 'notify.dart';
 part 'tv_live.dart';
 part 'tv_login.dart';
 part 'tv_extra.dart';
@@ -76,6 +77,12 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSize = 500;
   Store.prefs = await SharedPreferences.getInstance();
   HardwareKeyboard.instance.addHandler(_kb);
+  Future.delayed(const Duration(seconds: 6), () async {
+    try {
+      await Notifier.start();
+      await Notifier.check();
+    } catch (_) {}
+  });
   runApp(TvApp(await Store.account()));
 }
 
@@ -135,6 +142,15 @@ class _TvAppState extends State<TvApp> {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
           useMaterial3: true,
+          snackBarTheme: const SnackBarThemeData(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: Color(0xF01B0A10),
+              elevation: 0,
+              insetPadding: EdgeInsets.fromLTRB(120, 0, 120, 28),
+              contentTextStyle: TextStyle(color: Colors.white, fontSize: 18),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(18)),
+                  side: BorderSide(color: Color(0x33FFFFFF)))),
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFFD32F2F), brightness: Brightness.dark),
@@ -1115,6 +1131,7 @@ class _TvSearchState extends State<TvSearch> {
   final c = TextEditingController();
   Timer? t;
   List<Item> res = [];
+  List<TItem> tmdb = [];
   bool busy = false;
   final first = FocusNode(debugLabel: 'tv-search-first');
   late final field = FocusNode(onKeyEvent: (n, e) {
@@ -1153,7 +1170,10 @@ class _TvSearchState extends State<TvSearch> {
   Future<void> _run(String raw) async {
     final q = _tvNorm(raw);
     if (q.length < 2) {
-      if (mounted) setState(() => res = []);
+      if (mounted) setState(() {
+        res = [];
+        tmdb = [];
+      });
       return;
     }
     if (mounted) setState(() => busy = true);
@@ -1168,9 +1188,22 @@ class _TvSearchState extends State<TvSearch> {
           if (out.length >= 60) break;
         }
       }
+      var tm = <TItem>[];
+      if (out.isEmpty) {
+        try {
+          final k = await Store.tmdbKey();
+          if (k != null && k.isNotEmpty) {
+            tm = (await Tmdb(k).search(raw.trim()))
+                .where((t) => t.posterUrl.isNotEmpty)
+                .take(30)
+                .toList();
+          }
+        } catch (_) {}
+      }
       if (!mounted || _tvNorm(c.text) != q) return;
       setState(() {
         res = out;
+        tmdb = tm;
         busy = false;
       });
       if (out.isNotEmpty) Extras.addQuery(raw);
@@ -1178,6 +1211,78 @@ class _TvSearchState extends State<TvSearch> {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Widget _tmdbGrid(BuildContext context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+                padding: EdgeInsets.fromLTRB(
+                    _s(context, 40), _s(context, 8), _s(context, 40), 4),
+                child: Text('Listende yok. TMDB sonuçları (Fragman / detay):',
+                    style: TextStyle(
+                        color: Colors.white60, fontSize: _s(context, 15)))),
+            Expanded(
+                child: GridView.builder(
+                    padding: EdgeInsets.fromLTRB(
+                        _s(context, 40), _s(context, 12), _s(context, 40), 40),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: _s(context, 190),
+                        mainAxisSpacing: 16,
+                        crossAxisSpacing: 16,
+                        childAspectRatio: 190 / (190 * 1.5 + 52)),
+                    itemCount: tmdb.length,
+                    itemBuilder: (ctx, i) {
+                      final t = tmdb[i];
+                      return TvTile(
+                          focusNode: i == 0 ? first : null,
+                          scale: 1.06,
+                          onTap: () => showTmdbDetail(ctx, widget.d.x, t),
+                          builder: (c2, f) => Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                        child: Container(
+                                            decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                border: Border.all(
+                                                    color: f
+                                                        ? Colors.white
+                                                        : Colors.transparent,
+                                                    width: 3)),
+                                            child: ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                                child: SizedBox.expand(
+                                                    child: Image.network(
+                                                        t.posterUrl,
+                                                        fit: BoxFit.cover,
+                                                        cacheWidth: 380,
+                                                        errorBuilder: (_, __,
+                                                                ___) =>
+                                                            const ColoredBox(
+                                                                color: Color(
+                                                                    0xFF1A1C24))))))),
+                                    const SizedBox(height: 6),
+                                    Text(t.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: _s(c2, 14),
+                                            fontWeight: FontWeight.w600)),
+                                    Text(
+                                        [
+                                          if (t.year.isNotEmpty) t.year,
+                                          if (t.rating > 0)
+                                            '★ ${t.rating.toStringAsFixed(1)}'
+                                        ].join(' • '),
+                                        style: TextStyle(
+                                            color: Colors.white54,
+                                            fontSize: _s(c2, 12))),
+                                  ]));
+                    })),
+          ]);
 
   @override
   Widget build(BuildContext context) =>
@@ -1220,7 +1325,9 @@ class _TvSearchState extends State<TvSearch> {
                           }, () {
                             if (mounted) setState(() {});
                           })
-                        : _msg('Sonuç bulunamadı.'))
+                        : tmdb.isNotEmpty
+                            ? _tmdbGrid(context)
+                            : _msg('Sonuç bulunamadı.'))
                     : GridView.builder(
                         padding: EdgeInsets.fromLTRB(_s(context, 40),
                             _s(context, 12), _s(context, 40), 40),
