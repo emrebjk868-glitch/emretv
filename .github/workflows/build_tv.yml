@@ -1,6 +1,9 @@
 name: Build TV APK
 on:
   workflow_dispatch:
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,7 +25,14 @@ jobs:
       - run: flutter pub get
       - run: python3 tools/pin_by_date.py 2024-12-01
       - run: flutter build apk --release -t lib/main_tv.dart
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete tv-latest -y --cleanup-tag || true
+          gh release create tv-latest build/app/outputs/flutter-apk/app-release.apk --title tv-latest --notes tv
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: EmreTV-TV
           path: build/app/outputs/flutter-apk/app-release.apk
