@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'btns.dart';
 import 'dart:convert';
+import 'dart:io' show File, Directory;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1250,6 +1251,10 @@ Future<void> tvApplyPic(Player pl, [int? pic, bool live = false]) async {
         await p.setProperty(keys[i], v[i]);
       } catch (_) {}
     }
+    try {
+      await p.setProperty('glsl-shaders',
+          (pic ?? tvPicGet()) == 3 ? await _tvShaderPath() : '');
+    } catch (_) {}
   } catch (_) {}
 }
 
@@ -1304,4 +1309,25 @@ void tvReg(Player p) {
 void tvUnreg(Player p) {
   _tvPl.remove(p);
   _tvWas.remove(p);
+}
+
+
+// "Canli + keskin" modu icin hafif keskinlestirme golgelendiricisi (mpv)
+const _tvSharpGlsl = """//!HOOK LUMA
+//!BIND HOOKED
+//!DESC tv keskin
+vec4 hook() {
+    vec4 c = HOOKED_texOff(vec2(0.0, 0.0));
+    float n = HOOKED_texOff(vec2(0.0, -1.0)).x + HOOKED_texOff(vec2(0.0, 1.0)).x
+            + HOOKED_texOff(vec2(-1.0, 0.0)).x + HOOKED_texOff(vec2(1.0, 0.0)).x;
+    c.x = clamp(c.x + 0.6 * (c.x - 0.25 * n), 0.0, 1.0);
+    return c;
+}
+""";
+
+Future<String> _tvShaderPath() async {
+  final p = '${Directory.systemTemp.path}/tv_keskin.glsl';
+  final f = File(p);
+  if (!await f.exists()) await f.writeAsString(_tvSharpGlsl);
+  return p;
 }
