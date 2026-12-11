@@ -561,7 +561,11 @@ class _PlayerState extends State<PlayerScreen> {
         if (force) say('Önce Subdl anahtarını gir');
         return;
       }
-      final t = await Subs.fetch(widget.item, widget.seriesTitle);
+      var t = await Subs.fetch(widget.item, widget.seriesTitle);
+      if (t == null && (Subs.gkey ?? '').isNotEmpty) {
+        say('Türkçe yok, İngilizce çevriliyor...');
+        t = await Subs.translated(widget.item, widget.seriesTitle, say);
+      }
       if (closed || !mounted) return;
       if (t == null) {
         if (force) say('Yok: ${Subs.dbg}');
@@ -730,6 +734,13 @@ class _PlayerState extends State<PlayerScreen> {
                   onTap: () {
                     Navigator.pop(c);
                     SubStyle.keyDialog(context);
+                  }),
+              ListTile(
+                  leading: const Icon(Icons.translate),
+                  title: const Text('Gemini API anahtarı (çeviri)'),
+                  onTap: () {
+                    Navigator.pop(c);
+                    SubStyle.keyDialog(context, 'gemini_key', 'Gemini API anahtarı');
                   }),
               if (t.subtitle.length <= 2)
                 const ListTile(subtitle: Text('Bu yayında gömülü altyazı yok')),

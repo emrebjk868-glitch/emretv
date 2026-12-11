@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -10,7 +11,94 @@ import 'tmdb.dart';
 import 'intro.dart';
 
 class Subs {
+
   static String dbg = '';
+  static String? get gkey => Store.prefs.getString('gemini_key');
+
+  static Future<List<String>?> _gem(List<String> part) async {
+    final k = gkey ?? '';
+    final model = Store.prefs.getString('gemini_model') ?? 'gemini-2.5-flash';
+    final prompt = 'Bu JSON dizisi bir dizinin İngilizce altyazı satırlarıdır. '
+        'Her öğeyi doğal ve akıcı Türkçeye çevir. Aynı sayıda öğeli bir JSON dizisi döndür, başka bir şey yazma.\n'
+        '${jsonEncode(part)}';
+    for (var t = 0; t < 2; t++) {
+      try {
+        final u = Uri.https('generativelanguage.googleapis.com',
+            '/v1beta/models/$model:generateContent', {'key': k});
+        final r = await http
+            .post(u,
+                headers: {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'contents': [
+                    {'parts': [{'text': prompt}]}
+                  ],
+                  'generationConfig': {
+                    'temperature': 0.2,
+                    'responseMimeType': 'application/json'
+                  }
+                }))
+            .timeout(const Duration(seconds: 90));
+        if (r.statusCode != 200) {
+          dbg = 'Gemini ${r.statusCode}';
+          continue;
+        }
+        final j = jsonDecode(utf8.decode(r.bodyBytes));
+        final txt = j['candidates'][0]['content']['parts'][0]['text'] as String;
+        final l = (jsonDecode(txt) as List).map((e) => '$e').toList();
+        if (l.length == part.length) return l;
+        dbg = 'Gemini satir sayisi uymadi';
+      } catch (e) {
+        dbg = 'Gemini: ${'$e'.split(', uri').first}';
+      }
+    }
+    return null;
+  }
+
+  static Future<String?> translated(
+      Item it, String? series, void Function(String) say) async {
+    final dir = Directory('${Directory.systemTemp.path}/emretv_subs');
+    final f = File('${dir.path}/${it.key}_trgem.srt');
+    if (await f.exists()) return decode(await f.readAsBytes());
+    final en = await fetch(it, series, 'EN');
+    if (en == null) return null;
+    final times = <String>[], texts = <String>[];
+    for (final b in en.replaceAll('\r', '').trim().split(RegExp(r'\n\s*\n'))) {
+      final ls = b.split('\n');
+      final ti = ls.indexWhere((x) => x.contains('-->'));
+      if (ti < 0) continue;
+      times.add(ls[ti]);
+      texts.add(ls.sublist(ti + 1).join('\n'));
+    }
+    if (texts.isEmpty) return null;
+    final out = List<String>.from(texts);
+    const n = 70;
+    final starts = [for (var i = 0; i < texts.length; i += n) i];
+    var ok = 0, done = 0;
+    for (var g = 0; g < starts.length; g += 4) {
+      await Future.wait(starts.skip(g).take(4).map((st) async {
+        final part = texts.sublist(st, math.min(st + n, texts.length));
+        final tr = await _gem(part);
+        if (tr != null) {
+          ok++;
+          for (var i = 0; i < part.length; i++) {
+            out[st + i] = tr[i];
+          }
+        }
+        done++;
+      }));
+      say('Çeviri %${(done * 100 / starts.length).round()}');
+    }
+    if (ok == 0) return null;
+    final sb = StringBuffer();
+    for (var i = 0; i < out.length; i++) {
+      sb.write('${i + 1}\n${times[i]}\n${out[i]}\n\n');
+    }
+    if (ok == starts.length) {
+      await dir.create(recursive: true);
+      await f.writeAsString(sb.toString());
+    }
+    return sb.toString();
+  }
   static String? get key => Store.prefs.getString('subdl_key');
 
   static String decode(List<int> b) {
@@ -50,11 +138,11 @@ class Subs {
     return null;
   }
 
-  static Future<String?> fetch(Item it, String? series) async {
+  static Future<String?> fetch(Item it, String? series, [String lang = 'TR']) async {
     final k = key;
     if (k == null || k.isEmpty) return null;
     final dir = Directory('${Directory.systemTemp.path}/emretv_subs');
-    final f = File('${dir.path}/${it.key}.srt');
+    final f = File('${dir.path}/${it.key}${lang == 'TR' ? '' : '_$lang'}.srt');
     if (await f.exists()) return decode(await f.readAsBytes());
     final p = IntroSvc.parse(it, series);
     final tv = it.kind == Kind.series;
@@ -87,7 +175,7 @@ class Subs {
     final q = {
       'api_key': k,
       'tmdb_id': '${c.first.id}',
-      'languages': 'TR',
+      'languages': lang,
       'type': tv ? 'tv' : 'movie',
       'subs_per_page': '10',
       if (tv) 'season_number': '${p!.s}',
@@ -139,17 +227,17 @@ class SubStyle {
         padding: EdgeInsets.fromLTRB(24, 0, 24, _d('sub_pos', 36)),
       );
 
-  static void keyDialog(BuildContext ctx) {
-    final t = TextEditingController(text: Subs.key ?? '');
+  static void keyDialog(BuildContext ctx, [String pk = 'subdl_key', String ti = 'Subdl API anahtarı']) {
+    final t = TextEditingController(text: Store.prefs.getString(pk) ?? '');
     showDialog(
         context: ctx,
         builder: (c) => AlertDialog(
-                title: const Text('Subdl API anahtarı'),
+                title: Text(ti),
                 content: TextField(controller: t),
                 actions: [
                   TextButton(
                       onPressed: () {
-                        Store.prefs.setString('subdl_key', t.text.trim());
+                        Store.prefs.setString(pk, t.text.trim());
                         Navigator.pop(c);
                       },
                       child: const Text('Kaydet'))
