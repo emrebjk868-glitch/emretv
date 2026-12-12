@@ -119,6 +119,7 @@ class _PlayerState extends State<PlayerScreen> {
   void _startLiveDog() {
     var lastPos = player.state.position;
     var still = 0;
+    var lastFrame = '';
     _liveDog = Timer.periodic(const Duration(seconds: 3), (t) async {
       if (closed || !mounted) {
         t.cancel();
@@ -130,13 +131,21 @@ class _PlayerState extends State<PlayerScreen> {
         lastPos = st.position;
         return;
       }
-      if (st.position == lastPos) {
+      var frame = '';
+      try {
+        frame =
+            '${await (player.platform as dynamic).getProperty('estimated-frame-number')}';
+      } catch (_) {}
+      final stuck =
+          st.position == lastPos || (frame.isNotEmpty && frame == lastFrame);
+      lastFrame = frame;
+      if (stuck) {
         still++;
       } else {
         still = 0;
         lastPos = st.position;
       }
-      if (still >= 4) {
+      if (still >= 2) {
         still = 0;
         say('Yayın yeniden bağlanıyor...');
         try {
@@ -306,8 +315,8 @@ class _PlayerState extends State<PlayerScreen> {
   final player = Player(
       configuration: PlayerConfiguration(
           bufferSize: UiX.tv ? 64 * 1024 * 1024 : 32 * 1024 * 1024));
-  static bool get _emb =>
-      UiX.tv && (Store.prefs.getBool('tv_embed') ?? false);
+  bool get _emb =>
+      UiX.tv && !live && (Store.prefs.getBool('tv_embed') ?? false);
   late final controller = VideoController(
     player,
     configuration: VideoControllerConfiguration(
