@@ -348,7 +348,10 @@ class SubStyle {
                   ]);
               final sz = _d('sub_size', tv ? 44 : 26);
               final ps = _d('sub_pos', 36);
-              return SafeArea(
+              return MediaQuery(
+                  data: MediaQuery.of(c)
+                      .copyWith(navigationMode: NavigationMode.directional),
+                  child: SafeArea(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                 Text('Punto: ${sz.round()}'),
                 Slider(min: 14, max: 70, value: sz.clamp(14, 70).toDouble(), onChanged: (v) => sv('sub_size', v)),
@@ -360,7 +363,7 @@ class SubStyle {
                 chips('sub_bg', 1, ['Yok', 'Yarı saydam', 'Siyah']),
                 const Text('Gölge'),
                 chips('sub_sh', 1, ['Kapalı', 'Açık']),
-              ]));
+              ])));
             }));
   }
 }
