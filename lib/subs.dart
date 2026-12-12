@@ -84,7 +84,9 @@ class Subs {
   static Future<String?> translated(
           Item it, String? series, void Function(String) say) =>
       _run[it.key] ??=
-          _translate(it, series, say).whenComplete(() => _run.remove(it.key));
+          _translate(it, series, say).whenComplete(() {
+        _run.remove(it.key);
+      });
 
   static Future<String?> _translate(
       Item it, String? series, void Function(String) say) async {
