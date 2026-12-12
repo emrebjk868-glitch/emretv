@@ -167,10 +167,6 @@ class _PlayerState extends State<PlayerScreen> {
         say('Yayın yeniden bağlanıyor...');
         _liveTry++;
         try {
-          await (player.platform as dynamic).setProperty(
-              'hwdec', _liveTry >= 2 ? 'no' : 'mediacodec-copy');
-        } catch (_) {}
-        try {
           await player.open(Media(widget.url));
         } catch (_) {}
       }
@@ -536,6 +532,7 @@ class _PlayerState extends State<PlayerScreen> {
         final props = UiX.tv
             ? const [
                 ['hwdec', 'mediacodec,mediacodec-copy'],
+                ['hwdec-codecs', 'h264,hevc,vp9,vp8,av1,mpeg4'],
                 ['profile', 'fast'],
                 ['scale', 'spline36'],
                 ['cscale', 'bilinear'],
@@ -754,7 +751,6 @@ class _PlayerState extends State<PlayerScreen> {
     await player.open(Media(widget.url));
     if (live) {
       _startLiveDog();
-      _sdSoft();
     }
     if (tvStart) {
       say('Kaldığın yerden devam ediliyor');
