@@ -115,25 +115,6 @@ class _PlayerState extends State<PlayerScreen> {
 
   int _resumeSec = 0;
   Timer? _liveDog;
-  static const _dispCh = MethodChannel('emretv/display');
-
-  Future<void> _matchRate() async {
-    if (!UiX.tv || live) return;
-    if (!(Store.prefs.getBool('tv_afr') ?? true)) return;
-    try {
-      for (var i = 0; i < 24; i++) {
-        if (closed) return;
-        final v =
-            await (player.platform as dynamic).getProperty('container-fps');
-        final fps = double.tryParse('$v') ?? 0;
-        if (fps > 10) {
-          await _dispCh.invokeMethod('match', fps);
-          return;
-        }
-        await Future.delayed(const Duration(milliseconds: 500));
-      }
-    } catch (_) {}
-  }
 
   void _startLiveDog() {
     var lastPos = player.state.position;
@@ -726,13 +707,6 @@ class _PlayerState extends State<PlayerScreen> {
         tvStart = true;
       } catch (_) {}
     }
-    if (UiX.tv && (Store.prefs.getBool('tv_pass') ?? false)) {
-      try {
-        final dynamic pl = player.platform;
-        await pl.setProperty('ao', 'audiotrack,opensles');
-        await pl.setProperty('audio-spdif', 'ac3,eac3,dts,dts-hd,truehd');
-      } catch (_) {}
-    }
     if (live) {
       try {
         await (player.platform as dynamic).setProperty('stream-lavf-o',
@@ -741,7 +715,6 @@ class _PlayerState extends State<PlayerScreen> {
     }
     await player.open(Media(widget.url));
     if (live) _startLiveDog();
-    if (!live) _matchRate();
     if (tvStart) {
       say('Kaldığın yerden devam ediliyor');
       Future.delayed(const Duration(seconds: 8), () async {
@@ -807,11 +780,6 @@ class _PlayerState extends State<PlayerScreen> {
     qualityTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_tvKey);
     _liveDog?.cancel();
-    if (UiX.tv) {
-      try {
-        _dispCh.invokeMethod('reset').catchError((_) {});
-      } catch (_) {}
-    }
     sleepTimer?.cancel();
     tvUnreg(player);
     player.dispose();
