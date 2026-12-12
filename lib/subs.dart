@@ -225,31 +225,32 @@ class Subs {
       dbg = 'adda SxxExx yok';
       return null;
     }
-    final tk = await Store.tmdbKey();
-    if (tk == null) return null;
+    final tk0 = await Store.tmdbKey();
+    final tk = (tk0 == null || tk0.isEmpty)
+        ? const String.fromEnvironment('TMDB_KEY')
+        : tk0;
+    final noTmdb = tk.isEmpty;
     final nm = (p?.show ?? it.title)
         .replaceAll(RegExp(r'\s*[\[\(][^\]\)]*[\]\)]'), '')
         .trim();
     dynamic r;
-    for (var i = 0; i < 3 && r == null; i++) {
+    for (var i = 0; !noTmdb && i < 3 && r == null; i++) {
       try {
-        r = await Tmdb(tk).search(nm);
+        r = await Tmdb(tk!).search(nm);
       } catch (_) {
         await Future.delayed(const Duration(seconds: 2));
       }
     }
-    if (r == null) {
-      dbg = 'TMDB baglanti hatasi';
+    if (!noTmdb && r == null) { dbg = 'TMDB baglanti hatasi';
       return null;
     }
-    final c = r.where((e) => e.tv == tv).toList();
-    if (c.isEmpty) {
+    final c = noTmdb ? [] : r.where((e) => e.tv == tv).toList(); if (!noTmdb && c.isEmpty) {
       dbg = 'TMDB bulunamadi: ${p?.show ?? it.title}';
       return null;
     }
     final q = {
       'api_key': k,
-      'tmdb_id': '${c.first.id}',
+      if (noTmdb) 'film_name': nm else 'tmdb_id': '${c.first.id}',
       'languages': lang,
       'type': tv ? 'tv' : 'movie',
       'subs_per_page': '10',
@@ -260,7 +261,7 @@ class Subs {
     final h = await http.get(u).timeout(const Duration(seconds: 10));
     final j = jsonDecode(utf8.decode(h.bodyBytes));
     final l = (j['subtitles'] as List?) ?? [];
-    dbg = 'Subdl ${h.statusCode}: ${l.length} sonuc ${j['error'] ?? ''} tmdb ${c.first.id}';
+    dbg = 'Subdl ${h.statusCode}: ${l.length} sonuc ${j['error'] ?? ''} tmdb ${noTmdb ? '-' : c.first.id}';
     for (final s in l.take(4)) {
       try {
         final path = s['url'] as String?;
