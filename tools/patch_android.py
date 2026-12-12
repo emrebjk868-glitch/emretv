@@ -110,3 +110,93 @@ if _os2.environ.get('TV') != '1':
             if _pk:
                 _k.write_text(KT_SRC.replace('PKG', _pk.group(1)))
                 print('PIP MainActivity ok', _k)
+
+
+# TV_DISPLAY_YAMA: kare hizi eslestirme icin TV MainActivity
+TV_KT = r'''package PKG
+
+import android.annotation.SuppressLint
+import android.os.Build
+import android.view.Display
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+@SuppressLint("NewApi")
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "emretv/display")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "match" -> {
+                        val fps = (call.arguments as? Number)?.toDouble() ?: 0.0
+                        result.success(matchRate(fps))
+                    }
+                    "reset" -> {
+                        setMode(0)
+                        result.success(true)
+                    }
+                    "info" -> result.success(modesInfo())
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun disp(): Display? {
+        return if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay
+    }
+
+    private fun setMode(id: Int) {
+        runOnUiThread {
+            try {
+                val lp = window.attributes
+                lp.preferredDisplayModeId = id
+                window.attributes = lp
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun matchRate(fps: Double): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || fps < 10.0) return "yok"
+        val d = disp() ?: return "yok"
+        val cur = d.mode
+        var best: Display.Mode? = null
+        var bestErr = 1e9
+        for (m in d.supportedModes) {
+            if (m.physicalWidth != cur.physicalWidth || m.physicalHeight != cur.physicalHeight) continue
+            for (k in 1..4) {
+                val err = Math.abs(m.refreshRate.toDouble() - fps * k)
+                if (err < bestErr - 0.001) {
+                    bestErr = err
+                    best = m
+                }
+            }
+        }
+        val b = best ?: return "yok"
+        if (bestErr > 0.25) return "uygun mod yok"
+        if (b.modeId != cur.modeId) setMode(b.modeId)
+        return String.format(java.util.Locale.US, "%.3f", b.refreshRate)
+    }
+
+    private fun modesInfo(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "desteklenmiyor"
+        val d = disp() ?: return "bilgi yok"
+        val cur = d.mode
+        val l = d.supportedModes
+            .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+            .map { String.format(java.util.Locale.US, "%.2f", it.refreshRate) }
+            .distinct()
+        return "Su an " + String.format(java.util.Locale.US, "%.2f", cur.refreshRate) + " Hz. Modlar: " + l.joinToString(", ")
+    }
+}
+'''
+if _os2.environ.get('TV') == '1':
+    for _k in _pl2.Path('android/app/src/main').rglob('MainActivity.*'):
+        if _k.suffix == '.kt':
+            _pk = _re.search(r'package\s+([\w.]+)', _k.read_text())
+            if _pk:
+                _k.write_text(TV_KT.replace('PKG', _pk.group(1)))
+                print('TV MainActivity ok', _k)

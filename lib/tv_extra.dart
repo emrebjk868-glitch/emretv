@@ -315,6 +315,38 @@ class _TvSettingsState extends State<TvSettings> {
                 ? 'Açıldı. Yeni açtığın videoda geçerli. Bozulursa tekrar kapat.'
                 : 'Kapatıldı.');
           }),
+          _tvBtn(
+              context,
+              'Kare hızı eşleştirme: ${(Store.prefs.getBool('tv_afr') ?? true) ? 'Açık' : 'Kapalı'}',
+              Icons.speed_rounded, () async {
+            final v = !(Store.prefs.getBool('tv_afr') ?? true);
+            await Store.prefs.setBool('tv_afr', v);
+            if (mounted) setState(() {});
+            say(v
+                ? 'Açıldı. Film başlarken TV ekran hızını filme uydurur.'
+                : 'Kapatıldı.');
+          }),
+          _tvBtn(
+              context,
+              'Ses aktarımı (Dolby/DTS): ${(Store.prefs.getBool('tv_pass') ?? false) ? 'Açık' : 'Kapalı'}',
+              Icons.surround_sound_rounded, () async {
+            final v = !(Store.prefs.getBool('tv_pass') ?? false);
+            await Store.prefs.setBool('tv_pass', v);
+            if (mounted) setState(() {});
+            say(v
+                ? 'Açıldı. Ses HDMI ARC/optik ile gidiyorsa çalışır, Bluetooth/AUX ile sessiz kalır. Sessiz kalırsa kapat.'
+                : 'Kapatıldı.');
+          }),
+          _tvBtn(context, 'Ekran hızlarını göster', Icons.monitor_rounded,
+              () async {
+            try {
+              final r = await const MethodChannel('emretv/display')
+                  .invokeMethod('info');
+              say('$r');
+            } catch (_) {
+              say('Bilgi alınamadı');
+            }
+          }),
           _tvBtn(context, 'Çıkış yap', Icons.logout_rounded, _logout,
               danger: true),
         ]),
