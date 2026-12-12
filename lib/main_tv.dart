@@ -187,8 +187,14 @@ class TvData {
     both = Future.wait<List<Item>>([movies, series]);
   }
 
+  List<Item>? _top, _nm, _ns;
+  List<Item> topM(List<Item> l) => _top ??= Xtream.topOf(l);
+  List<Item> newM(List<Item> l) => _nm ??= Xtream.newestOf(l);
+  List<Item> newS(List<Item> l) => _ns ??= Xtream.newestOf(l);
+
   /// Guncelle: tum listeleri sunucudan yeniden cek
   void reload() {
+    _top = _nm = _ns = null;
     _live = null;
     _cache.clear();
     _cats.clear();
@@ -930,9 +936,9 @@ class _TvHomePageState extends State<TvHomePage> {
             }
             final movies = s.data![0];
             final series = s.data![1];
-            final top = Xtream.topOf(movies);
-            final newMovies = Xtream.newestOf(movies);
-            final newSeries = Xtream.newestOf(series);
+            final top = d.topM(movies);
+            final newMovies = d.newM(movies);
+            final newSeries = d.newS(series);
             final heroItem = top.isNotEmpty ? top.first : (newMovies.isNotEmpty ? newMovies.first : null);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,

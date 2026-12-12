@@ -31,17 +31,23 @@ class Item {
   String get key => '${kind.name}_$id';
 
   /// "Sırlar | 2026 | 5.2 |" -> "Sırlar"
-  String get title {
+  static final Expando<String> _tc = Expando<String>();
+  static final Expando<double> _sc = Expando<double>();
+  static final RegExp _scRe = RegExp(r'^\d{1,2}([.,]\d)?$');
+  String get title => _tc[this] ??= _title0();
+  String _title0() {
     final first = name.split('|').first.trim();
     return first.length > 3 ? first : name;
   }
 
   /// Gerçek puan: addaki "| 2026 | 5.2 |" kısmından; panelin rating alanı
   /// (102.0, 10.0 gibi) güvenilmez, yalnızca 0-10 arası makul değerse yedek.
-  double get score {
+  double get score => _sc[this] ??= _score0();
+
+  double _score0() {
     for (final p in name.split('|').skip(1)) {
       final t = p.trim();
-      if (RegExp(r'^\d{1,2}([.,]\d)?$').hasMatch(t)) {
+      if (_scRe.hasMatch(t)) {
         final v = double.tryParse(t.replaceAll(',', '.')) ?? 0;
         if (v > 0 && v <= 10) return v;
       }

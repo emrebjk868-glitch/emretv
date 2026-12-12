@@ -25,8 +25,11 @@ class Extras {
     ];
   }
 
-  static int year(Item i) {
-    final m = RegExp(r'\b(19|20)\d{2}\b').firstMatch(i.name);
+  static final RegExp _reYear = RegExp(r'\b(19|20)\d{2}\b');
+  static final Expando<int> _yc = Expando<int>();
+  static int year(Item i) => _yc[i] ??= _year0(i);
+  static int _year0(Item i) {
+    final m = _reYear.firstMatch(i.name);
     return m == null ? 0 : int.parse(m.group(0)!);
   }
 
