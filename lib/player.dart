@@ -437,6 +437,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   void say(String m) {
     if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -458,7 +459,12 @@ class _PlayerState extends State<PlayerScreen> {
               const SizedBox(width: 10),
               Flexible(child: Text(m)),
             ]),
-            duration: const Duration(seconds: 6)));
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.only(
+                left: 24,
+                right: 24,
+                bottom: MediaQuery.of(context).size.height - 100)));
   }
 
   void watchQuality() {
