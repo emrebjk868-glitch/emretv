@@ -645,7 +645,7 @@ class _PlayerState extends State<PlayerScreen> {
         say('Yok: ${Subs.dbg}');
         return;
       }
-      await player.setSubtitleTrack(SubtitleTrack.data(t));
+      await player.setSubtitleTrack(SubtitleTrack.data(Subs.clean(t)));
       say('Türkçe altyazı yüklendi (${t.length} bayt)');
     } catch (e) {
       say('Altyazı hatası: ${'$e'.split(', uri').first}');

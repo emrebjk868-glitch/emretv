@@ -93,8 +93,9 @@ class Subs {
     final dir = Directory('${Directory.systemTemp.path}/emretv_subs');
     final f = File('${dir.path}/${it.key}_trgem.srt');
     if (await f.exists()) return decode(await f.readAsBytes());
-    final en = await fetch(it, series, 'EN');
-    if (en == null) return null;
+    final en0 = await fetch(it, series, 'EN');
+    if (en0 == null) return null;
+    final en = clean(en0);
     final times = <String>[], texts = <String>[];
     for (final b in en.replaceAll('\r', '').trim().split(RegExp(r'\n\s*\n'))) {
       final ls = b.split('\n');
@@ -105,7 +106,7 @@ class Subs {
     }
     if (texts.isEmpty) return null;
     await dir.create(recursive: true);
-    final pf = File('${dir.path}/${it.key}_part.json');
+    final pf = File('${dir.path}/${it.key}_part2.json');
     final done = <int, String>{};
     try {
       (jsonDecode(await pf.readAsString()) as Map)
@@ -139,6 +140,27 @@ class Subs {
     }
     if (done.length == texts.length) await f.writeAsString(sb.toString());
     return sb.toString();
+  }
+
+  static String clean(String srt) {
+    final out = StringBuffer();
+    var n = 0;
+    for (final b in srt.replaceAll('\r', '').trim().split(RegExp(r'\n\s*\n'))) {
+      final ls = b.split('\n');
+      final ti = ls.indexWhere((x) => x.contains('-->'));
+      if (ti < 0) continue;
+      final tx = ls
+          .sublist(ti + 1)
+          .map((l) => l
+              .replaceAll(RegExp(r'\[[^\]]*\]|\([^)]*\)|[♪♫][^\n]*'), '')
+              .trim())
+          .where((l) => l.isNotEmpty && l != '-' && l != '–')
+          .toList();
+      if (tx.isEmpty) continue;
+      n++;
+      out.write('$n\n${ls[ti]}\n${tx.join('\n')}\n\n');
+    }
+    return out.toString();
   }
 
   static String? get key => Store.prefs.getString('subdl_key');
