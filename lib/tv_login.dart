@@ -107,7 +107,21 @@ class _TvLoginState extends State<TvLogin> {
               },
               style: TextStyle(fontSize: _s(context, 22)),
               decoration: InputDecoration(
-                  labelText: label, border: const OutlineInputBorder())));
+                  labelText: label,
+                  filled: true,
+                  fillColor: const Color(0x14FFFFFF),
+                  contentPadding: EdgeInsets.symmetric(
+                      horizontal: _s(context, 20), vertical: _s(context, 18)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: const BorderSide(color: Color(0x26FFFFFF))),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: const BorderSide(color: Color(0x26FFFFFF))),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: const BorderSide(
+                          color: Color(0xFFE53935), width: 2)))));
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -138,18 +152,42 @@ class _TvLoginState extends State<TvLogin> {
                 field(2, p, 'Şifre', hide: true),
                 SizedBox(height: _s(context, 8)),
                 TvTile(
+                    bare: true,
+                    scale: 1.03,
                     onTap: submit,
-                    builder: (c, f) => Container(
+                    builder: (c, f) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
                         width: double.infinity,
                         alignment: Alignment.center,
-                        padding: EdgeInsets.symmetric(vertical: _s(c, 14)),
+                        padding: EdgeInsets.symmetric(vertical: _s(c, 15)),
                         decoration: BoxDecoration(
-                            color: f ? Colors.white : _red,
-                            borderRadius: BorderRadius.circular(12)),
-                        child: Text(busy ? 'Bağlanıyor...' : 'Giriş yap',
-                            style: TextStyle(
-                                color: f ? Colors.black : Colors.white,
-                                fontSize: _s(c, 20),
-                                fontWeight: FontWeight.w700)))),
+                            gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: f
+                                    ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
+                                    : const [Color(0xCC0B0B0E), Color(0xCC14141A)]),
+                            borderRadius: BorderRadius.circular(40),
+                            border: Border.all(
+                                color: f ? const Color(0xFFFF5A4D) : Colors.white24,
+                                width: f ? 2.5 : 1.5),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Color(f ? 0xCCE50914 : 0x00000000),
+                                  blurRadius: f ? 16 : 8,
+                                  offset: const Offset(0, 6))
+                            ]),
+                        child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.login_rounded,
+                                  size: _s(c, 22), color: Colors.white),
+                              SizedBox(width: _s(c, 10)),
+                              Text(busy ? 'Bağlanıyor...' : 'Giriş yap',
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: _s(c, 20),
+                                      fontWeight: FontWeight.w700)),
+                            ]))),
               ])))));
 }

@@ -8,6 +8,38 @@ import 'extras.dart';
 // Sadece TV: kumanda (yon tuslari + OK) ile gezilen detay sayfasi.
 
 const Color _fxRed = Color(0xFFE53935);
+
+BoxDecoration _fxLamp(bool f, double r,
+        {bool strong = false, bool mark = false, bool flat = false}) =>
+    BoxDecoration(
+        gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: f
+                ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
+                : flat
+                    ? const [Color(0x14FFFFFF), Color(0x14FFFFFF)]
+                    : const [Color(0xCC0B0B0E), Color(0xCC14141A)]),
+        borderRadius: BorderRadius.circular(r),
+        border: Border.all(
+            color: f
+                ? const Color(0xFFFF5A4D)
+                : flat
+                    ? Colors.transparent
+                    : mark
+                        ? const Color(0x99FF3B30)
+                        : strong
+                            ? Colors.white38
+                            : Colors.white24,
+            width: f ? 2.5 : 1.5),
+        boxShadow: f
+            ? const [
+                BoxShadow(
+                    color: Color(0xCCE50914),
+                    blurRadius: 16,
+                    offset: Offset(0, 6))
+              ]
+            : null);
 const Color _fxBg = Color(0xFF0E0506);
 
 bool _fxIsOk(KeyEvent e) =>
@@ -81,23 +113,7 @@ class TvFxBtn extends StatelessWidget {
         builder: (c, f) => Container(
             padding:
                 EdgeInsets.symmetric(horizontal: s(24), vertical: s(13)),
-            decoration: BoxDecoration(
-                color: primary
-                    ? _fxRed
-                    : (f ? _fxRed : Colors.white.withOpacity(0.12)),
-                borderRadius: BorderRadius.circular(s(14)),
-                border: Border.all(
-                    color: f ? const Color(0xFFFF8A80) : Colors.white24,
-                    width: f ? 3 : 1),
-                boxShadow: f
-                    ? [
-                        BoxShadow(
-                            color: primary
-                                ? const Color(0xAAE53935)
-                                : const Color(0x55FFFFFF),
-                            blurRadius: s(22))
-                      ]
-                    : null),
+            decoration: _fxLamp(f, s(28), strong: primary),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon,
                   size: s(24),
@@ -442,16 +458,7 @@ class _TvFxDetailState extends State<TvFxDetail> {
                         builder: (c, f) => Container(
                             padding: EdgeInsets.symmetric(
                                 horizontal: s(20), vertical: s(8)),
-                            decoration: BoxDecoration(
-                                color: f
-                                    ? _fxRed
-                                    : (on
-                                        ? _fxRed
-                                        : Colors.white.withOpacity(0.12)),
-                                borderRadius: BorderRadius.circular(s(12)),
-                                border: Border.all(
-                                    color: f ? const Color(0xFFFF8A80) : Colors.white24,
-                                    width: f ? 3 : 1)),
+                            decoration: _fxLamp(f, s(24), mark: on),
                             child: Text('Sezon ${keys[n]}',
                                 style: TextStyle(
                                     fontSize: s(17),
@@ -475,14 +482,7 @@ class _TvFxDetailState extends State<TvFxDetail> {
             builder: (c, f) => Container(
                 padding: EdgeInsets.symmetric(
                     horizontal: s(18), vertical: s(12)),
-                decoration: BoxDecoration(
-                    color: f
-                        ? _fxRed
-                        : Colors.white.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(s(12)),
-                    border: Border.all(
-                        color: f ? const Color(0xFFFF8A80) : Colors.transparent,
-                        width: 3)),
+                decoration: _fxLamp(f, s(18), flat: true),
                 child: Column(children: [
                   Row(children: [
                     Container(

@@ -388,10 +388,12 @@ class TvTile extends StatefulWidget {
   final VoidCallback? onFocus;
   final VoidCallback? onLong;
   final bool autofocus;
+  final bool bare;
   final double scale;
   final FocusNode? focusNode;
   const TvTile(
       {super.key,
+      this.bare = false,
       this.focusNode,
       required this.builder,
       required this.onTap,
@@ -448,7 +450,7 @@ class _TvTileState extends State<TvTile> {
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
                 duration: const Duration(milliseconds: 130),
-                child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? _glow : Colors.transparent, width: f ? 2.5 : 0), boxShadow: f ? const [BoxShadow(color: Color(0x99E53935), blurRadius: 14, spreadRadius: 1)] : null), child: widget.builder(context, f))))),
+                child: Container(decoration: widget.bare ? null : BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? _glow : Colors.transparent, width: f ? 2.5 : 0), boxShadow: f ? const [BoxShadow(color: Color(0x99E53935), blurRadius: 14, spreadRadius: 1)] : null), child: widget.builder(context, f))))),
       );
 }
 
@@ -690,6 +692,7 @@ class _TvHeroState extends State<TvHero> {
   Widget _button(String label, IconData icon, bool primary,
           VoidCallback onTap) =>
       TvTile(
+          bare: true,
           scale: 1.06,
           onTap: onTap,
           onFocus: _showTop,
@@ -703,18 +706,16 @@ class _TvHeroState extends State<TvHero> {
                       end: Alignment.bottomCenter,
                       colors: f
                           ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
-                          : const [Color(0xE02A0508), Color(0xE06A0912)]),
+                          : const [Color(0xCC0B0B0E), Color(0xCC14141A)]),
                   borderRadius: BorderRadius.circular(30),
                   border: Border.all(
                       color: f
                           ? const Color(0xFFFF5A4D)
-                          : primary
-                              ? const Color(0xAAFF3B30)
-                              : Colors.white24,
+                          : Colors.white24,
                       width: f ? 2.5 : 1.5),
                   boxShadow: [
                     BoxShadow(
-                        color: Color(f ? 0xCCE50914 : 0x55E50914),
+                        color: Color(f ? 0xCCE50914 : 0x00000000),
                         blurRadius: f ? 16 : 8,
                         offset: const Offset(0, 6))
                   ]),

@@ -144,7 +144,7 @@ class _TvWelcomeState extends State<TvWelcome>
 
   Widget _btn(String label, IconData icon, bool main, VoidCallback onTap,
           {bool auto = false}) =>
-      TvTile(
+      TvTile(bare: true, 
           autofocus: auto,
           scale: 1.06,
           onTap: onTap,
@@ -158,20 +158,16 @@ class _TvWelcomeState extends State<TvWelcome>
                       end: Alignment.bottomCenter,
                       colors: f
                           ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
-                          : main
-                              ? const [Color(0xE02A0508), Color(0xE06A0912)]
-                              : const [Color(0xCC0B0B0E), Color(0xCC14141A)]),
+                          : const [Color(0xCC0B0B0E), Color(0xCC14141A)]),
                   borderRadius: BorderRadius.circular(40),
                   border: Border.all(
                       color: f
                           ? const Color(0xFFFF5A4D)
-                          : main
-                              ? const Color(0xAAFF3B30)
-                              : Colors.white24,
+                          : Colors.white24,
                       width: f ? 2.5 : 1.5),
                   boxShadow: [
                     BoxShadow(
-                        color: Color(f ? 0xCCE50914 : main ? 0x55E50914 : 0x00000000),
+                        color: Color(f ? 0xCCE50914 : 0x00000000),
                         blurRadius: f ? 16 : 8,
                         offset: const Offset(0, 6))
                   ]),
@@ -270,14 +266,10 @@ class _TvAccDialog extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   colors: f
                       ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
-                      : const [Color(0xE02A0508), Color(0xE06A0912)]),
+                      : const [Color(0xCC0B0B0E), Color(0xCC14141A)]),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                  color: f
-                      ? const Color(0xFFFF5A4D)
-                      : danger
-                          ? const Color(0x66FF3B30)
-                          : Colors.white24,
+                  color: f ? const Color(0xFFFF5A4D) : Colors.white24,
                   width: f ? 2.5 : 1.5)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: _s(c, 20), color: Colors.white),
@@ -316,7 +308,7 @@ class _TvAccDialog extends StatelessWidget {
                           padding: EdgeInsets.only(bottom: _s(context, 10)),
                           child: Row(children: [
                             Expanded(
-                                child: TvTile(
+                                child: TvTile(bare: true, 
                                     autofocus: '${a['id']}' == cur,
                                     scale: 1.03,
                                     onTap: () =>
@@ -327,7 +319,7 @@ class _TvAccDialog extends StatelessWidget {
                                         Icons.person_rounded,
                                         f))),
                             SizedBox(width: _s(context, 10)),
-                            TvTile(
+                            TvTile(bare: true, 
                                 scale: 1.05,
                                 onTap: () =>
                                     Navigator.pop(context, 'del:${a['id']}'),
@@ -337,13 +329,13 @@ class _TvAccDialog extends StatelessWidget {
                           ])),
                     SizedBox(height: _s(context, 6)),
                     Row(children: [
-                      TvTile(
+                      TvTile(bare: true, 
                           scale: 1.05,
                           onTap: () => Navigator.pop(context, 'add'),
                           builder: (c, f) =>
                               _row(c, 'Hesap ekle', Icons.add_rounded, f)),
                       SizedBox(width: _s(context, 12)),
-                      TvTile(
+                      TvTile(bare: true, 
                           scale: 1.05,
                           onTap: () => Navigator.pop(context),
                           builder: (c, f) =>
