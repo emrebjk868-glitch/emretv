@@ -634,7 +634,8 @@ class _PlayerState extends State<PlayerScreen> {
         if (force) say('Önce Subdl anahtarını gir');
         return;
       }
-      var t = await Subs.fetch(widget.item, widget.seriesTitle);
+      var t = await Subs.cached(widget.item) ??
+          await Subs.fetch(widget.item, widget.seriesTitle);
       if (t == null && (Subs.gkey ?? '').isNotEmpty) {
         say('Türkçe yok, İngilizce çevriliyor...');
         t = await Subs.translated(widget.item, widget.seriesTitle, say);

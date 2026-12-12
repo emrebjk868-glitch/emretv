@@ -90,7 +90,7 @@ class Subs {
 
   static Future<String?> _translate(
       Item it, String? series, void Function(String) say) async {
-    final dir = Directory('${Directory.systemTemp.path}/emretv_subs');
+    final dir = Subs.dir;
     final f = File('${dir.path}/${it.key}_trgem.srt');
     if (await f.exists()) return decode(await f.readAsBytes());
     final en0 = await fetch(it, series, 'EN');
@@ -163,6 +163,17 @@ class Subs {
     return out.toString();
   }
 
+  static Directory get dir {
+    final fl = Directory('${Directory.systemTemp.parent.path}/files');
+    return Directory(
+        '${fl.existsSync() ? fl.path : Directory.systemTemp.path}/emretv_subs');
+  }
+
+  static Future<String?> cached(Item it) async {
+    final f = File('${dir.path}/${it.key}_trgem.srt');
+    return await f.exists() ? decode(await f.readAsBytes()) : null;
+  }
+
   static String? get key => Store.prefs.getString('subdl_key');
 
   static String decode(List<int> b) {
@@ -205,7 +216,7 @@ class Subs {
   static Future<String?> fetch(Item it, String? series, [String lang = 'TR']) async {
     final k = key;
     if (k == null || k.isEmpty) return null;
-    final dir = Directory('${Directory.systemTemp.path}/emretv_subs');
+    final dir = Subs.dir;
     final f = File('${dir.path}/${it.key}${lang == 'TR' ? '' : '_$lang'}.srt');
     if (await f.exists()) return decode(await f.readAsBytes());
     final p = IntroSvc.parse(it, series);
