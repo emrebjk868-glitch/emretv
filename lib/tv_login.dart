@@ -2,7 +2,8 @@ part of 'main_tv.dart';
 
 // TV giris ekrani: tik/OK sonraki alana gecer, yukari/asagi ok alanlar arasi gezer
 class TvLogin extends StatefulWidget {
-  const TvLogin({super.key});
+  final bool addMode;
+  const TvLogin({super.key, this.addMode = false});
   @override
   State<TvLogin> createState() => _TvLoginState();
 }
@@ -22,6 +23,12 @@ class _TvLoginState extends State<TvLogin> {
   }
 
   Future<void> _prefill() async {
+    if (widget.addMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) nodes[0].requestFocus();
+      });
+      return;
+    }
     final acc = await Store.account();
     if (!mounted) return;
     if (s.text.isEmpty) s.text = (acc?.server.isNotEmpty == true) ? acc!.server : 'http://uyducutr.xyz:8080';

@@ -776,9 +776,16 @@ class _TvHeroState extends State<TvHero> {
     return TvRowNav(builder: (c0, _) => SizedBox(
             height: _s(context, 430),
             child: Stack(fit: StackFit.expand, children: [
-              Stack(fit: StackFit.expand, children: [
+              ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.white, Colors.white, Color(0x00FFFFFF)],
+                      stops: [0.0, 0.42, 1.0]).createShader(r),
+                  child: Stack(fit: StackFit.expand, children: [
                     AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 500),
+                        duration: const Duration(milliseconds: 300),
                         child: KeyedSubtree(
                       key: ValueKey(item.key),
                       child: _background(item, h))),
@@ -793,14 +800,7 @@ class _TvHeroState extends State<TvHero> {
                       0.38,
                       0.75
                     ]))),
-                    DecoratedBox(
-                        decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [const Color(0x00000000), _bg],
-                                stops: const [0.55, 1.0]))),
-                  ]),
+                  ])),
               Positioned(
                   left: _s(context, 40),
                   top: _s(context, 56),

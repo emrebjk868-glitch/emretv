@@ -113,6 +113,39 @@ class _PlayerState extends State<PlayerScreen> {
                 ]))));
   }
 
+  int _resumeSec = 0;
+  Timer? _liveDog;
+
+  void _startLiveDog() {
+    var lastPos = player.state.position;
+    var still = 0;
+    _liveDog = Timer.periodic(const Duration(seconds: 3), (t) async {
+      if (closed || !mounted) {
+        t.cancel();
+        return;
+      }
+      final st = player.state;
+      if (!st.playing && !st.buffering) {
+        still = 0;
+        lastPos = st.position;
+        return;
+      }
+      if (st.position == lastPos) {
+        still++;
+      } else {
+        still = 0;
+        lastPos = st.position;
+      }
+      if (still >= 4) {
+        still = 0;
+        say('Yayın yeniden bağlanıyor...');
+        try {
+          await player.open(Media(widget.url));
+        } catch (_) {}
+      }
+    });
+  }
+
   Future<void> findIntro() async {
     final info = await IntroSvc.lookup(
         widget.item, player.state.duration.inSeconds, widget.seriesTitle);
@@ -122,10 +155,12 @@ class _PlayerState extends State<PlayerScreen> {
     // Bilgi yoksa ilk 3 dk "Jeneriği geç" (ayarlı süre, varsayılan 85 sn)
     introSub = player.stream.position.listen((p) {
       final s = p.inMilliseconds;
+      final resuming = _resumeSec > 10 && s < (_resumeSec - 5) * 1000;
       final show = !introDone &&
+          !resuming &&
           (info != null
               ? s >= info.startMs - 3000 && s < info.endMs - 1000
-              : s < 180000);
+              : (_resumeSec > 10 ? false : s < 180000));
       if (show != introShow && mounted) setState(() => introShow = show);
     });
   }
@@ -662,6 +697,7 @@ class _PlayerState extends State<PlayerScreen> {
   Future<void> start() async {
     if (live) Store.setLastLive(widget.item);
     final saved = live ? 0 : Store.position(widget.item);
+    _resumeSec = saved;
     await _tunePlayerQuality();
     var tvStart = false;
     if (UiX.tv && saved > 10) {
@@ -670,7 +706,14 @@ class _PlayerState extends State<PlayerScreen> {
         tvStart = true;
       } catch (_) {}
     }
+    if (live) {
+      try {
+        await (player.platform as dynamic).setProperty('stream-lavf-o',
+            'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5');
+      } catch (_) {}
+    }
     await player.open(Media(widget.url));
+    if (live) _startLiveDog();
     if (tvStart) {
       say('Kaldığın yerden devam ediliyor');
       Future.delayed(const Duration(seconds: 8), () async {
@@ -735,6 +778,7 @@ class _PlayerState extends State<PlayerScreen> {
     qualitySub?.cancel();
     qualityTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_tvKey);
+    _liveDog?.cancel();
     sleepTimer?.cancel();
     tvUnreg(player);
     player.dispose();
@@ -961,19 +1005,10 @@ class _PlayerState extends State<PlayerScreen> {
               Positioned(
                   right: 20,
                   bottom: _showControls ? 130 : 28,
-                  child: UiX.mobile ? lampBtn(onPressed: () {
+                  child: lampBtn(onPressed: () {
                         skipIntro();
                         setState(() => introShow = false);
-                      }, label: Text(introInfo != null ? 'İntroyu atla (OK)' : 'Jeneriği geç (OK)')) : FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFE4E9),
-                          foregroundColor: const Color(0xFF3A0A10)),
-                      onPressed: () {
-                        skipIntro();
-                        setState(() => introShow = false);
-                      },
-                      icon: const Icon(Icons.skip_next),
-                      label: Text(introInfo != null ? 'İntroyu atla (OK)' : 'Jeneriği geç (OK)'))),
+                      }, label: Text(introInfo != null ? 'İntroyu atla (OK)' : 'Jeneriği geç (OK)'))),
             if (nextIn != null)
               Positioned(
                   right: 16,

@@ -48,6 +48,58 @@ class _TvWelcomeState extends State<TvWelcome>
             FadeTransition(opacity: a, child: c)));
   }
 
+  Future<void> _accounts() async {
+    while (mounted) {
+      final list = await Store.accounts();
+      if (!mounted) return;
+      final cur = Store.accId(widget.x);
+      final r = await showDialog<String>(
+          context: context, builder: (_) => _TvAccDialog(list, cur));
+      if (!mounted || r == null) return;
+      if (r == 'add') {
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const TvLogin(addMode: true)));
+        return;
+      }
+      if (r.startsWith('del:')) {
+        final id = r.substring(4);
+        final yes = await showDialog<bool>(
+            context: context,
+            builder: (d) => AlertDialog(
+                    title: const Text('Hesabı sil'),
+                    content: const Text(
+                        'Bu hesap, favorileri ve izlemeye devam bilgisi silinsin mi?'),
+                    actions: [
+                      TextButton(
+                          autofocus: true,
+                          onPressed: () => Navigator.pop(d, false),
+                          child: const Text('Vazgeç')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(d, true),
+                          child: const Text('Sil')),
+                    ]));
+        if (yes != true) continue;
+        final nx = await Store.removeAccount(id);
+        if (!mounted) return;
+        if (nx == null) {
+          _go(const TvLogin());
+          return;
+        }
+        if (id == cur) {
+          _go(TvWelcome(nx));
+          return;
+        }
+        continue;
+      }
+      if (r == cur) return;
+      final a = list.firstWhere((e) => '${e['id']}' == r);
+      await Store.switchTo(r);
+      if (!mounted) return;
+      _go(TvHome(Xtream('${a['s']}', '${a['u']}', '${a['p']}')));
+      return;
+    }
+  }
+
   Widget _tile(BuildContext c, String u) => Container(
       width: _s(c, 140),
       height: _s(c, 204),
@@ -195,7 +247,107 @@ class _TvWelcomeState extends State<TvWelcome>
                       auto: true),
                   SizedBox(height: _s(context, 14)),
                   _btn('Hesabı değiştir', Icons.manage_accounts_outlined, false,
-                      () => _go(const TvLogin())),
+                      _accounts),
                 ])),
       ]));
+}
+
+
+class _TvAccDialog extends StatelessWidget {
+  final List<Map<String, dynamic>> list;
+  final String cur;
+  const _TvAccDialog(this.list, this.cur);
+
+  Widget _row(BuildContext c, String label, IconData icon, bool f,
+          {bool danger = false}) =>
+      AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: EdgeInsets.symmetric(
+              horizontal: _s(c, 18), vertical: _s(c, 12)),
+          decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: f
+                      ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
+                      : const [Color(0xE02A0508), Color(0xE06A0912)]),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                  color: f
+                      ? const Color(0xFFFF5A4D)
+                      : danger
+                          ? const Color(0x66FF3B30)
+                          : Colors.white24,
+                  width: f ? 2.5 : 1.5)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: _s(c, 20), color: Colors.white),
+            SizedBox(width: _s(c, 10)),
+            Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: _s(c, 17),
+                        fontWeight: FontWeight.w700))),
+          ]));
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+      backgroundColor: const Color(0xFF121214),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: SizedBox(
+          width: _s(context, 640),
+          child: Padding(
+              padding: EdgeInsets.all(_s(context, 24)),
+              child: SingleChildScrollView(
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text('Hesaplar',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: _s(context, 26),
+                            fontWeight: FontWeight.w800)),
+                    SizedBox(height: _s(context, 14)),
+                    for (final a in list)
+                      Padding(
+                          padding: EdgeInsets.only(bottom: _s(context, 10)),
+                          child: Row(children: [
+                            Expanded(
+                                child: TvTile(
+                                    autofocus: '${a['id']}' == cur,
+                                    scale: 1.03,
+                                    onTap: () =>
+                                        Navigator.pop(context, '${a['id']}'),
+                                    builder: (c, f) => _row(
+                                        c,
+                                        '${'${a['id']}' == cur ? '● ' : ''}${a['u']}  ·  ${Uri.tryParse('${a['s']}')?.host ?? a['s']}',
+                                        Icons.person_rounded,
+                                        f))),
+                            SizedBox(width: _s(context, 10)),
+                            TvTile(
+                                scale: 1.05,
+                                onTap: () =>
+                                    Navigator.pop(context, 'del:${a['id']}'),
+                                builder: (c, f) => _row(c, 'Sil',
+                                    Icons.delete_outline_rounded, f,
+                                    danger: true)),
+                          ])),
+                    SizedBox(height: _s(context, 6)),
+                    Row(children: [
+                      TvTile(
+                          scale: 1.05,
+                          onTap: () => Navigator.pop(context, 'add'),
+                          builder: (c, f) =>
+                              _row(c, 'Hesap ekle', Icons.add_rounded, f)),
+                      SizedBox(width: _s(context, 12)),
+                      TvTile(
+                          scale: 1.05,
+                          onTap: () => Navigator.pop(context),
+                          builder: (c, f) =>
+                              _row(c, 'Kapat', Icons.close_rounded, f)),
+                    ]),
+                  ])))));
 }
