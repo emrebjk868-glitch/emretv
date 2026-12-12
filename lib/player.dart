@@ -115,6 +115,23 @@ class _PlayerState extends State<PlayerScreen> {
 
   int _resumeSec = 0;
   Timer? _liveDog;
+  int _liveTry = 0;
+
+  // SD/MPEG-2 yayinda yazilim cozucu: 768x576 icin islemciye yuk degil
+  Future<void> _sdSoft() async {
+    for (var i = 0; i < 10 && !closed && mounted; i++) {
+      await Future.delayed(const Duration(milliseconds: 1200));
+      try {
+        final f = '${await (player.platform as dynamic).getProperty('video-format')}'
+            .toLowerCase();
+        if (f.contains('mpeg2') || f.contains('mpeg1')) {
+          await (player.platform as dynamic).setProperty('hwdec', 'no');
+          return;
+        }
+        if (f.isNotEmpty && f != 'null') return;
+      } catch (_) {}
+    }
+  }
 
   void _startLiveDog() {
     var lastPos = player.state.position;
@@ -148,6 +165,11 @@ class _PlayerState extends State<PlayerScreen> {
       if (still >= 2) {
         still = 0;
         say('Yayın yeniden bağlanıyor...');
+        _liveTry++;
+        try {
+          await (player.platform as dynamic).setProperty(
+              'hwdec', _liveTry >= 2 ? 'no' : 'mediacodec-copy');
+        } catch (_) {}
         try {
           await player.open(Media(widget.url));
         } catch (_) {}
@@ -730,7 +752,10 @@ class _PlayerState extends State<PlayerScreen> {
       } catch (_) {}
     }
     await player.open(Media(widget.url));
-    if (live) _startLiveDog();
+    if (live) {
+      _startLiveDog();
+      _sdSoft();
+    }
     if (tvStart) {
       say('Kaldığın yerden devam ediliyor');
       Future.delayed(const Duration(seconds: 8), () async {
