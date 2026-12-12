@@ -13,7 +13,10 @@ import 'intro.dart';
 class Subs {
 
   static String dbg = '';
-  static String? get gkey => Store.prefs.getString('groq_key');
+  static String? get gkey {
+    const e = String.fromEnvironment('GROQ_KEY');
+    return e.isNotEmpty ? e : Store.prefs.getString('groq_key');
+  }
 
   static final Map<String, Future<String?>> _run = {};
 
