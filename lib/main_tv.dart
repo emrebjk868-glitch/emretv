@@ -78,6 +78,16 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 220 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 500;
   Store.prefs = await SharedPreferences.getInstance();
+  {
+    const sk = String.fromEnvironment('SUBDL_KEY');
+    const gk = String.fromEnvironment('GROQ_KEY');
+    if (sk.isNotEmpty && (Store.prefs.getString('subdl_key') ?? '').isEmpty) {
+      await Store.prefs.setString('subdl_key', sk);
+    }
+    if (gk.isNotEmpty && (Store.prefs.getString('groq_key') ?? '').isEmpty) {
+      await Store.prefs.setString('groq_key', gk);
+    }
+  }
   HardwareKeyboard.instance.addHandler(_kb);
   Future.delayed(const Duration(seconds: 6), () async {
     try {
