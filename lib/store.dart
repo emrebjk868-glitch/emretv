@@ -30,7 +30,9 @@ class Store {
       if (v != null && v.isNotEmpty) return v;
     } catch (_) {}
     final p = prefs.getString('tmdb_plain');
-    return (p == null || p.isEmpty) ? null : p;
+    if (p != null && p.isNotEmpty) return p;
+    const e = String.fromEnvironment('TMDB_KEY');
+    return e.isNotEmpty ? e : null;
   }
 
   static Future<void> saveTmdbKey(String k) async {
