@@ -126,7 +126,7 @@ class Subs {
         done.addAll(tr);
         await pf.writeAsString(
             jsonEncode(done.map((k, v) => MapEntry('$k', v))));
-        say('Çeviri %${(done.length * 100 / texts.length).round()}');
+        say('Çeviri %${done.length * 100 ~/ texts.length} (${done.length}/${texts.length})');
       }
     }
     if (done.isEmpty) return null;

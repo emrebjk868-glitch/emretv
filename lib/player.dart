@@ -638,7 +638,7 @@ class _PlayerState extends State<PlayerScreen> {
       if (t == null && (Subs.gkey ?? '').isNotEmpty) {
         say('Türkçe yok, İngilizce çevriliyor...');
         t = await Subs.translated(widget.item, widget.seriesTitle, say);
-        say('Çeviri bitti');
+        say('Çeviri bitti, altyazı açılıyor...');
       }
       if (closed || !mounted) return;
       if (t == null) {
@@ -648,7 +648,7 @@ class _PlayerState extends State<PlayerScreen> {
       await player.setSubtitleTrack(SubtitleTrack.data(t));
       say('Türkçe altyazı yüklendi (${t.length} bayt)');
     } catch (e) {
-      if (force) say('Hata: ${'$e'.split(', uri').first}');
+      say('Altyazı hatası: ${'$e'.split(', uri').first}');
     }
   }
 
