@@ -1092,7 +1092,7 @@ class _PlayerState extends State<PlayerScreen> {
                 controls: (UiX.tv || _inPip) ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
-            if (!live && player is Player) Positioned.fill( child: TitleLogoLoading(
+            if (!live) Positioned.fill( child: TitleLogoLoading(
                       player: player,
                       title: widget.seriesTitle ?? widget.item.title,
                       series: widget.item.kind == Kind.series,

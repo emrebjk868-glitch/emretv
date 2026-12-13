@@ -672,7 +672,7 @@ class _TvHeroState extends State<TvHero> {
       if (!mounted) return;
       if (back.isNotEmpty) {
         precacheImage(
-            ResizeImage(NetworkImage(hiRes(back, 'original')), width: 1920),
+            ResizeImage(CachedNetworkImageProvider(hiRes(back, 'original')), width: 1920),
             context,
             onError: (_, __) {});
       }
@@ -933,7 +933,7 @@ class _TvHomePageState extends State<TvHomePage> {
     final d = widget.d;
     return ListView(
       key: ValueKey(_rev),
-      cacheExtent: 3000,
+      cacheExtent: 1200,
       padding: const EdgeInsets.only(bottom: 40),
       children: [
         FutureBuilder<List<List<Item>>>(

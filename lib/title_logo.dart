@@ -7,7 +7,7 @@ import 'tmdb.dart';
 // Film/dizi acilirken: ad solda ustte, ortada TMDB isim logosu once gri,
 // sonra soldan saga KENDI renkleriyle dolar. Logo yoksa duz yazi kalir.
 class TitleLogoLoading extends StatefulWidget {
-  final Player player;
+  final dynamic player;
   final String title;
   final bool series;
   final bool dubbed;
@@ -91,8 +91,15 @@ class _TitleLogoLoadingState extends State<TitleLogoLoading>
   void _check() {
     if (!mounted || _fading) return;
     final ms = DateTime.now().difference(_t0).inMilliseconds;
-    final s = widget.player.state;
-    final started = s.playing && !s.buffering && s.position > Duration.zero;
+    var started = false;
+    try {
+      final s = widget.player.state;
+      var b = false;
+      try {
+        b = s.buffering == true;
+      } catch (_) {}
+      started = s.playing == true && !b && s.position > Duration.zero;
+    } catch (_) {}
     final minMs = _logo != null ? 4500 : 700;
     if ((started && ms >= minMs && (_lookupDone || ms > 2500) && (_logo == null || _fill.isCompleted)) || ms > 30000) {
       setState(() => _fading = true);

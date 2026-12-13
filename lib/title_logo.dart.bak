@@ -32,6 +32,7 @@ class _TitleLogoLoadingState extends State<TitleLogoLoading>
   bool _fading = false;
   bool _gone = false;
   bool _chip = false;
+  String _dbg = '';
   Timer? _tick;
   Timer? _chipT;
   Timer? _goneT;
@@ -58,20 +59,30 @@ class _TitleLogoLoadingState extends State<TitleLogoLoading>
 
   Future<void> _lookup() async {
     try {
-      final k = await Store.tmdbKey();
+      var k = await Store.tmdbKey();
+      if (k == null || k.trim().isEmpty) {
+        const e = String.fromEnvironment('TMDB_KEY');
+        k = e.isEmpty ? null : e;
+      }
+      if (k == null) _dbg = 'anahtar yok';
       if (k != null && widget.title.trim().length > 1) {
         final u = await Tmdb(k)
             .logoByTitle(widget.title, widget.series)
             .timeout(const Duration(seconds: 6));
+        if (u == null) _dbg = 'logo bulunamadi';
         if (u != null && mounted) {
           try {
             await precacheImage(NetworkImage(u), context)
                 .timeout(const Duration(seconds: 6));
             _logo = u;
-          } catch (_) {}
+          } catch (_) {
+            _dbg = 'logo indirilemedi';
+          }
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      _dbg = 'arama hatasi';
+    }
     if (!mounted) return;
     setState(() => _lookupDone = true);
     if (_logo != null) _fill.forward();
@@ -191,6 +202,14 @@ class _TitleLogoLoadingState extends State<TitleLogoLoading>
                                 color: Colors.white70,
                                 fontSize: 16,
                                 decoration: TextDecoration.none)),
+                        if (_logo == null && _lookupDone && _dbg.isNotEmpty)
+                          Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(_dbg,
+                                  style: const TextStyle(
+                                      color: Colors.white24,
+                                      fontSize: 11,
+                                      decoration: TextDecoration.none))),
                       ])),
                 ])))));
   }

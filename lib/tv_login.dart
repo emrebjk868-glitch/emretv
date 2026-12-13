@@ -31,11 +31,11 @@ class _TvLoginState extends State<TvLogin> {
     }
     final acc = await Store.account();
     if (!mounted) return;
-    if (s.text.isEmpty) s.text = (acc?.server.isNotEmpty == true) ? acc!.server : 'http://uyducutr.xyz:8080';
-    if (u.text.isEmpty) u.text = (acc?.user.isNotEmpty == true) ? acc!.user : 'zumramihran';
-    if (p.text.isEmpty) p.text = (acc?.pass.isNotEmpty == true) ? acc!.pass : 'vTTEGgNGCu';
+    if (s.text.isEmpty) s.text = (acc?.server.isNotEmpty == true) ? acc!.server : const String.fromEnvironment('XT_SERVER');
+    if (u.text.isEmpty) u.text = (acc?.user.isNotEmpty == true) ? acc!.user : const String.fromEnvironment('XT_USER');
+    if (p.text.isEmpty) p.text = (acc?.pass.isNotEmpty == true) ? acc!.pass : const String.fromEnvironment('XT_PASS');
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !busy) submit();
+      if (mounted && !busy && s.text.isNotEmpty && u.text.isNotEmpty) submit();
     });
   }
 
