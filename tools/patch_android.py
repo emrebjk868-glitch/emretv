@@ -78,6 +78,23 @@ if os.environ.get('TV')=='1':
     g2=re.sub(r'applicationId\s*=?\s*"[^"]*"',r,g2,1)
     g.write_text(g2)
     print('TV id:',g)
+    # EXO_YAMA: TV icin yerel ExoPlayer (Media3) eklentisi
+    ex = pathlib.Path('tools/exo')
+    if ex.exists():
+        gs = g.read_text()
+        v = '1.4.1'
+        if kts:
+            gs += '\ndependencies {\n    implementation("androidx.media3:media3-exoplayer:%s")\n    implementation("androidx.media3:media3-exoplayer-hls:%s")\n}\n' % (v, v)
+        else:
+            gs += "\ndependencies {\n    implementation 'androidx.media3:media3-exoplayer:%s'\n    implementation 'androidx.media3:media3-exoplayer-hls:%s'\n}\n" % (v, v)
+        g.write_text(gs)
+        for k in a.rglob('MainActivity.*'):
+            if k.suffix == '.kt':
+                pk = re.search(r'package\s+([\w.]+)', k.read_text())
+                if pk:
+                    (k.parent / 'ExoPlugin.kt').write_text((ex / 'ExoPlugin.kt').read_text().replace('PKG', pk.group(1)))
+                    k.write_text((ex / 'MainActivityTv.kt').read_text().replace('PKG', pk.group(1)))
+                    print('EXO plugin ok', k)
 
 # SABIT_IMZA: release imzasini tools/debug.keystore'a sabitle
 import pathlib as _pl

@@ -13,6 +13,7 @@ import 'extras.dart';
 import 'intro.dart';
 import 'title_logo.dart';
 import 'subs.dart';
+import 'exo.dart';
 
 class PlayerScreen extends StatefulWidget {
   final String url;
@@ -331,14 +332,17 @@ class _PlayerState extends State<PlayerScreen> {
     _seekHoldTimer = null;
   }
 
-  final player = Player(
-      configuration: PlayerConfiguration(
-          bufferSize: UiX.tv ? 64 * 1024 * 1024 : 32 * 1024 * 1024));
+  late final dynamic player = (UiX.tv && exoOn())
+      ? ExoPlayer(live: live)
+      : Player(
+          configuration: PlayerConfiguration(
+              bufferSize: UiX.tv ? 64 * 1024 * 1024 : 32 * 1024 * 1024));
   bool get _emb =>
-      UiX.tv &&
-      (live
-          ? (Store.prefs.getBool('tv_embed_live') ?? true)
-          : (Store.prefs.getBool('tv_embed') ?? true));
+      player is ExoPlayer ||
+      (UiX.tv &&
+          (live
+              ? (Store.prefs.getBool('tv_embed_live') ?? true)
+              : (Store.prefs.getBool('tv_embed') ?? true)));
   late final controller = VideoController(
     player,
     configuration: VideoControllerConfiguration(
@@ -1073,7 +1077,13 @@ class _PlayerState extends State<PlayerScreen> {
             child: Stack(
           children: [
             Positioned.fill(
-              child: Video(
+              child: player is! Player
+                  ? ExoView(
+                      key: ValueKey(fit),
+                      player: player,
+                      fit: fits[fit],
+                      subStyle: SubStyle.cfg(UiX.tv).style)
+                  : Video(
                 key: ValueKey(fit),
                 controller: controller,
                 fit: fits[fit],
@@ -1082,9 +1092,7 @@ class _PlayerState extends State<PlayerScreen> {
                 controls: (UiX.tv || _inPip) ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
-            if (!live)
-              Positioned.fill(
-                  child: TitleLogoLoading(
+            if (!live && player is Player) Positioned.fill( child: TitleLogoLoading(
                       player: player,
                       title: widget.seriesTitle ?? widget.item.title,
                       series: widget.item.kind == Kind.series,
@@ -1206,7 +1214,7 @@ class _PlayerState extends State<PlayerScreen> {
 }
 
 class _TvHudOverlay extends StatelessWidget {
-  final Player player;
+  final dynamic player;
   final bool live;
   final VoidCallback onToggleFit;
   final VoidCallback onTracks;
@@ -1374,7 +1382,7 @@ class _TvHudOverlay extends StatelessWidget {
 
 
 class _TvBar extends StatelessWidget {
-  final Player player;
+  final dynamic player;
   final bool live;
   final String title;
   final int seekAcc;
@@ -1475,7 +1483,7 @@ const _tvPicVals = [
 
 int tvPicGet() => (Store.prefs.getInt('tv_pic') ?? 2).clamp(0, 3).toInt();
 
-Future<void> tvApplyPic(Player pl, [int? pic, bool live = false]) async {
+Future<void> tvApplyPic(dynamic pl, [int? pic, bool live = false]) async {
   if (!UiX.tv) return;
   try {
     final dynamic p = pl.platform;
@@ -1496,7 +1504,7 @@ Future<void> tvApplyPic(Player pl, [int? pic, bool live = false]) async {
 }
 
 // Canli TV onizleme/tam ekran oynaticisi icin TV ayari
-Future<void> tvTuneLive(Player pl) async {
+Future<void> tvTuneLive(dynamic pl) async {
   try {
     final dynamic p = pl.platform;
     if (p != null) {
@@ -1520,11 +1528,11 @@ Future<void> tvTuneLive(Player pl) async {
   await tvApplyPic(pl, null, true);
 }
 
-final Set<Player> _tvPl = {};
-final Set<Player> _tvWas = {};
+final Set<dynamic> _tvPl = {};
+final Set<dynamic> _tvWas = {};
 AppLifecycleListener? _tvLife;
 
-void tvReg(Player p) {
+void tvReg(dynamic p) {
   if (!UiX.tv) return;
   _tvPl.add(p);
   _tvLife ??= AppLifecycleListener(onStateChange: (s) {
@@ -1543,7 +1551,7 @@ void tvReg(Player p) {
   });
 }
 
-void tvUnreg(Player p) {
+void tvUnreg(dynamic p) {
   _tvPl.remove(p);
   _tvWas.remove(p);
 }

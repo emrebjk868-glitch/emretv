@@ -23,16 +23,18 @@ class _TvLiveState extends State<TvLive> {
   List<Item> list = [];
   Item? sel, playing;
   Timer? t, pt;
-  Player? _pl;
+  dynamic _pl;
   VideoController? _vc;
   bool _tuned = false;
-  Player get player {
+  dynamic get player {
     if (_pl == null) {
-      _pl = Player(
-          configuration: PlayerConfiguration(bufferSize: 64 * 1024 * 1024));
-      tvReg(_pl!);
+      _pl = exoOn()
+          ? ExoPlayer(live: true)
+          : Player(
+              configuration: PlayerConfiguration(bufferSize: 64 * 1024 * 1024));
+      tvReg(_pl);
     }
-    return _pl!;
+    return _pl;
   }
   bool get _embLive => Store.prefs.getBool('tv_embed_live') ?? true;
   VideoController get controller => _vc ??= VideoController(player,
@@ -302,9 +304,11 @@ class _TvLiveState extends State<TvLive> {
                             borderRadius: BorderRadius.circular(9),
                             child: AspectRatio(
                                 aspectRatio: 16 / 9,
-                                child: Video(
-                                    controller: controller,
-                                    controls: NoVideoControls))))),
+                                child: player is! Player
+                                    ? ExoView(player: player)
+                                    : Video(
+                                        controller: controller,
+                                        controls: NoVideoControls))))),
                 SizedBox(height: _s(c, 14)),
                 Text(it.name,
                     textAlign: TextAlign.center,
@@ -500,10 +504,12 @@ class _TvFullState extends State<_TvFull> {
             onKeyEvent: _key,
             child: Stack(children: [
               Positioned.fill(
-                  child: Video(
-                      controller: widget.o.controller,
-                      controls: NoVideoControls,
-                      fit: BoxFit.contain)),
+                  child: widget.o.player is! Player
+                      ? ExoView(player: widget.o.player, fit: BoxFit.contain)
+                      : Video(
+                          controller: widget.o.controller,
+                          controls: NoVideoControls,
+                          fit: BoxFit.contain)),
               Positioned(
                   left: _s(context, 32),
                   top: _s(context, 28),
