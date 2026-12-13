@@ -1,6 +1,8 @@
 package PKG
 
+import android.app.Activity
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.SurfaceView
@@ -21,6 +23,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -64,15 +68,20 @@ class ExoHolder(
         )
         val rf = DefaultRenderersFactory(ctx)
             .setEnableDecoderFallback(true)
+            .forceEnableMediaCodecAsynchronousQueueing()
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent("VLC/3.0.20 LibVLC/3.0.20")
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(20000)
-        val msf = DefaultMediaSourceFactory(ctx).setDataSourceFactory(http)
+        val ef = DefaultExtractorsFactory().setTsExtractorFlags(
+            DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+        )
+        val msf = DefaultMediaSourceFactory(ctx, ef).setDataSourceFactory(http)
         val lc = if (live) {
-            DefaultLoadControl.Builder().setBufferDurationsMs(8000, 30000, 1500, 3000).build()
+            DefaultLoadControl.Builder().setBufferDurationsMs(8000, 30000, 1000, 3000).build()
         } else {
             DefaultLoadControl.Builder().setBufferDurationsMs(20000, 60000, 2000, 4000)
                 .setPrioritizeTimeOverSizeThresholds(true).build()
@@ -110,6 +119,17 @@ class ExoHolder(
 
             override fun onTracksChanged(t: Tracks) {
                 sendTracks(t)
+                if (!live) {
+                    for (g in t.groups) {
+                        if (g.type != C.TRACK_TYPE_VIDEO) continue
+                        for (i in 0 until g.length) {
+                            if (g.isTrackSelected(i)) {
+                                val fr = g.getTrackFormat(i).frameRate
+                                if (fr > 0f) ExoPlugin.afr(fr)
+                            }
+                        }
+                    }
+                }
             }
 
             override fun onCues(cueGroup: CueGroup) {
@@ -247,10 +267,47 @@ object ExoPlugin {
     val holders = HashMap<Int, ExoHolder>()
     val pending = HashMap<Int, ArrayList<SurfaceView>>()
     var appCtx: Context? = null
+    var activity: Activity? = null
+
+    // Kare hizi eslestirme: ekran modunu videonun kare hizinin kati olan moda alir
+    fun afr(fps: Float) {
+        val act = activity ?: return
+        if (Build.VERSION.SDK_INT < 23 || fps <= 0f) return
+        act.runOnUiThread {
+            try {
+                val d = if (Build.VERSION.SDK_INT >= 30) act.display else act.windowManager.defaultDisplay
+                if (d != null) {
+                    val cur = d.mode
+                    var best: android.view.Display.Mode? = null
+                    var bestScore = 1e9f
+                    for (m in d.supportedModes) {
+                        if (m.physicalWidth != cur.physicalWidth || m.physicalHeight != cur.physicalHeight) continue
+                        val r = m.refreshRate
+                        val mult = Math.round(r / fps)
+                        if (mult < 1) continue
+                        val err = Math.abs(r - fps * mult)
+                        if (err > 0.5f) continue
+                        val score = err * 10f + mult
+                        if (score < bestScore) {
+                            bestScore = score
+                            best = m
+                        }
+                    }
+                    if (best != null && best.modeId != cur.modeId) {
+                        val lp = act.window.attributes
+                        lp.preferredDisplayModeId = best.modeId
+                        act.window.attributes = lp
+                    }
+                }
+            } catch (e: Exception) {
+            }
+        }
+    }
     private val main = Handler(Looper.getMainLooper())
 
-    fun register(engine: FlutterEngine, ctx: Context) {
+    fun register(engine: FlutterEngine, ctx: Context, act: Activity?) {
         appCtx = ctx
+        activity = act
         val ch = MethodChannel(engine.dartExecutor.binaryMessenger, "emretv/exo")
         ch.setMethodCallHandler { call, result ->
             try {
