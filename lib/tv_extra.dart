@@ -315,6 +315,17 @@ class _TvSettingsState extends State<TvSettings> {
                 ? 'Açıldı. Yeni açtığın videoda geçerli. Bozulursa tekrar kapat.'
                 : 'Kapatıldı.');
           }),
+          _tvBtn(
+              context,
+              'Canlı yayın doğrudan çıkış: ${(Store.prefs.getBool('tv_embed_live') ?? false) ? 'Açık' : 'Kapalı'} (deneysel)',
+              Icons.live_tv_rounded, () async {
+            final v = !(Store.prefs.getBool('tv_embed_live') ?? false);
+            await Store.prefs.setBool('tv_embed_live', v);
+            if (mounted) setState(() {});
+            say(v
+                ? 'Açıldı. Uygulamayı kapatıp açınca geçerli. Bozulursa tekrar kapat.'
+                : 'Kapatıldı. Uygulamayı kapatıp açınca geçerli.');
+          }),
           _tvBtn(context, 'Çıkış yap', Icons.logout_rounded, _logout,
               danger: true),
         ]),

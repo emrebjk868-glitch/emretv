@@ -34,7 +34,13 @@ class _TvLiveState extends State<TvLive> {
     }
     return _pl!;
   }
-  VideoController get controller => _vc ??= VideoController(player);
+  bool get _embLive => Store.prefs.getBool('tv_embed_live') ?? false;
+  VideoController get controller => _vc ??= VideoController(player,
+      configuration: VideoControllerConfiguration(
+        enableHardwareAcceleration: true,
+        vo: _embLive ? 'mediacodec_embed' : null,
+        hwdec: _embLive ? 'mediacodec' : null,
+      ));
 
   @override
   void initState() {
@@ -167,7 +173,21 @@ class _TvLiveState extends State<TvLive> {
     final p = player;
     if (!_tuned) {
       _tuned = true;
-      await tvTuneLive(p);
+      if (_embLive) {
+        final dynamic pp = p.platform;
+        for (final kv in const [
+          ['cache', 'yes'],
+          ['demuxer-max-bytes', '48MiB'],
+          ['demuxer-readahead-secs', '10'],
+          ['network-timeout', '20'],
+        ]) {
+          try {
+            await pp.setProperty(kv[0], kv[1]);
+          } catch (_) {}
+        }
+      } else {
+        await tvTuneLive(p);
+      }
     }
     if (!mounted) return;
     p.open(Media(widget.d.x.url(it)));

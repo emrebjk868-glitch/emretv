@@ -119,6 +119,7 @@ class _PlayerState extends State<PlayerScreen> {
 
   // SD/MPEG-2 yayinda yazilim cozucu: 768x576 icin islemciye yuk degil
   Future<void> _sdSoft() async {
+    if (_emb) return;
     for (var i = 0; i < 10 && !closed && mounted; i++) {
       await Future.delayed(const Duration(milliseconds: 1200));
       try {
@@ -334,7 +335,10 @@ class _PlayerState extends State<PlayerScreen> {
       configuration: PlayerConfiguration(
           bufferSize: UiX.tv ? 64 * 1024 * 1024 : 32 * 1024 * 1024));
   bool get _emb =>
-      UiX.tv && !live && (Store.prefs.getBool('tv_embed') ?? false);
+      UiX.tv &&
+      (live
+          ? (Store.prefs.getBool('tv_embed_live') ?? false)
+          : (Store.prefs.getBool('tv_embed') ?? false));
   late final controller = VideoController(
     player,
     configuration: VideoControllerConfiguration(
@@ -644,6 +648,7 @@ class _PlayerState extends State<PlayerScreen> {
   void _tv4k() {
     player.stream.height.listen((h) async {
       if (h == null) return;
+      if (_emb) return;
       final dynamic p = player.platform;
       if (p == null) return;
       try {
