@@ -636,6 +636,11 @@ class _PlayerState extends State<PlayerScreen> {
         await p.setProperty('hwdec', 'mediacodec-copy');
         await p.setProperty('tone-mapping', 'bt.2390');
         await p.setProperty('hdr-compute-peak', 'no');
+        for (final k in const ['gpu-pbo', 'opengl-pbo']) {
+          try {
+            await p.setProperty(k, 'yes');
+          } catch (_) {}
+        }
         say('4K uyumlu mod ${g.isEmpty ? "" : "($g)"}');
       } catch (_) {}
     });
