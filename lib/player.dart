@@ -449,8 +449,8 @@ class _PlayerState extends State<PlayerScreen> {
   bool showQuality = false;
   bool ready = false, closed = false;
 
-  static const fits = [BoxFit.contain, BoxFit.cover, BoxFit.fill];
-  static const fitNames = ['Sığdır', 'Kapla', 'Uzat'];
+  static const fits = [BoxFit.contain, BoxFit.cover, BoxFit.fill, BoxFit.contain, BoxFit.contain];
+  static const fitNames = ['Sığdır', 'Kapla', 'Uzat', 'Yakınlaştır 1.15x', 'Yakınlaştır 1.33x'];
   int fit = (Store.prefs.getInt('fit') ?? 1).clamp(0, 2).toInt();
   int pic = tvPicGet();
 
@@ -647,6 +647,7 @@ class _PlayerState extends State<PlayerScreen> {
       final p = player.platform as dynamic;
       await p.setProperty('panscan', fit == 1 ? '1.0' : '0.0');
       await p.setProperty('keepaspect', fit == 2 ? 'no' : 'yes');
+      await p.setProperty('video-zoom', fit == 3 ? '0.2016' : fit == 4 ? '0.4150' : '0');
     } catch (_) {}
   }
 
@@ -654,7 +655,7 @@ class _PlayerState extends State<PlayerScreen> {
     setState(() => fit = (fit + 1) % fits.length);
     _applyFit();
     Store.prefs.setInt('fit', fit);
-    say(fitNames[fit]);
+    say('${fitNames[fit]}  ${player.state.width}x${player.state.height}');
   }
 
   void persist() {
