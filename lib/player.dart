@@ -642,6 +642,20 @@ class _PlayerState extends State<PlayerScreen> {
           } catch (_) {}
         }
         say('4K uyumlu mod ${g.isEmpty ? "" : "($g)"}');
+        Future.delayed(const Duration(seconds: 20), () async {
+          Future<String> q(String key) async {
+            try {
+              return '${await p.getProperty(key)}';
+            } catch (_) {
+              return '?';
+            }
+          }
+
+          final f = await q('container-fps');
+          final d = await q('decoder-frame-drop-count');
+          final o = await q('frame-drop-count');
+          say('4K: $f kare/sn, atlanan: kod $d / goruntu $o');
+        });
       } catch (_) {}
     });
   }
@@ -985,6 +999,7 @@ class _PlayerState extends State<PlayerScreen> {
     if (!_fitDone) {
       _fitDone = true;
       Future.microtask(_applyFit);
+      if (!UiX.tv) _tv4k();
     }
     return Scaffold(
       backgroundColor: Colors.black,
