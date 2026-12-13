@@ -641,8 +641,18 @@ class _PlayerState extends State<PlayerScreen> {
                 }),
           ]));
 
+  bool _fitDone = false;
+  Future<void> _applyFit() async {
+    try {
+      final p = player.platform as dynamic;
+      await p.setProperty('panscan', fit == 1 ? '1.0' : '0.0');
+      await p.setProperty('keepaspect', fit == 2 ? 'no' : 'yes');
+    } catch (_) {}
+  }
+
   void nextFit() {
     setState(() => fit = (fit + 1) % fits.length);
+    _applyFit();
     Store.prefs.setInt('fit', fit);
     say(fitNames[fit]);
   }
@@ -933,6 +943,10 @@ class _PlayerState extends State<PlayerScreen> {
       ],
     );
 
+    if (!_fitDone) {
+      _fitDone = true;
+      Future.microtask(_applyFit);
+    }
     return Scaffold(
       backgroundColor: Colors.black,
       body: MaterialVideoControlsTheme(

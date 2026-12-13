@@ -119,6 +119,7 @@ class _TmdbSheetState extends State<_TmdbSheet> {
                       return SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
+ autofocus: true,
                               onPressed: () {
                                 final nav = Navigator.of(context);
                                 nav.pop();
@@ -131,6 +132,7 @@ class _TmdbSheetState extends State<_TmdbSheet> {
                     return SizedBox(
                         width: double.infinity,
                         child: FilledButton.tonalIcon(
+ autofocus: true,
                             onPressed: busy ? null : trailer,
                             icon: const Icon(Icons.smart_display),
                             label: const Text('Fragman')));
@@ -304,7 +306,7 @@ class _DiscoverState extends State<DiscoverScreen> {
   Widget card(TItem t) {
     const empty = ColoredBox(
         color: Color(0xFF1A1C24), child: Center(child: Icon(Icons.movie)));
-    return InkWell(
+    return _FocusFrame(
         onTap: () => showTmdbDetail(context, widget.x, t),
         child: SizedBox(
             width: 110,
@@ -412,4 +414,32 @@ class _DiscoverState extends State<DiscoverScreen> {
           ]);
         });
   }
+}
+
+
+class _FocusFrame extends StatefulWidget {
+  final VoidCallback onTap;
+  final Widget child;
+  const _FocusFrame({required this.onTap, required this.child});
+  @override
+  State<_FocusFrame> createState() => _FocusFrameState();
+}
+
+class _FocusFrameState extends State<_FocusFrame> {
+  bool f = false;
+  @override
+  Widget build(BuildContext context) => InkWell(
+      onTap: widget.onTap,
+      focusColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      onFocusChange: (v) {
+        if (mounted) setState(() => f = v);
+      },
+      child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                  color: f ? Colors.white : Colors.transparent, width: 3)),
+          child: widget.child));
 }
