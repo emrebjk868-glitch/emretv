@@ -129,13 +129,23 @@ class _TmdbSheetState extends State<_TmdbSheet> {
                               icon: const Icon(Icons.play_arrow),
                               label: const Text('İzle')));
                     }
-                    return SizedBox(
+                    final why = s.hasError
+                        ? 'Panel listesi yüklenemedi: ${s.error}'
+                        : 'Panelde bulunamadı';
+                    return Column(children: [
+                      Text(why,
+                          maxLines: 3,
+                          style: const TextStyle(
+                              color: Colors.white38, fontSize: 12)),
+                      const SizedBox(height: 6),
+                      SizedBox(
                         width: double.infinity,
                         child: FilledButton.tonalIcon(
  autofocus: true,
                             onPressed: busy ? null : trailer,
                             icon: const Icon(Icons.smart_display),
-                            label: const Text('Fragman')));
+                            label: const Text('Fragman'))),
+ ]);
                   }),
               if (msg.isNotEmpty)
                 Padding(
@@ -431,15 +441,27 @@ class _FocusFrameState extends State<_FocusFrame> {
   Widget build(BuildContext context) => InkWell(
       onTap: widget.onTap,
       focusColor: Colors.transparent,
+      highlightColor: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
       onFocusChange: (v) {
         if (mounted) setState(() => f = v);
       },
-      child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                  color: f ? Colors.white : Colors.transparent, width: 3)),
-          child: widget.child));
+      child: AnimatedScale(
+          scale: f ? 1.06 : 1,
+          duration: const Duration(milliseconds: 130),
+          child: Container(
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: f ? const Color(0xFFE53935) : Colors.transparent,
+                      width: f ? 2.5 : 0),
+                  boxShadow: f
+                      ? const [
+                          BoxShadow(
+                              color: Color(0x99E53935),
+                              blurRadius: 14,
+                              spreadRadius: 1)
+                        ]
+                      : null),
+              child: widget.child)));
 }
