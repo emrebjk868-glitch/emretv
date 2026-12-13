@@ -454,6 +454,34 @@ class _PlayerState extends State<PlayerScreen> {
   int fit = (Store.prefs.getInt('fit') ?? 1).clamp(0, 2).toInt();
   int pic = tvPicGet();
 
+  int mobPic = (Store.prefs.getInt('mob_pic') ?? -1).clamp(-1, 3).toInt();
+
+  Future<void> _mobPicApply() async {
+    try {
+      final dynamic p = player.platform;
+      if (p == null) return;
+      final List<String> v =
+          mobPic < 0 ? const ['0', '0', '0', '0'] : _tvPicVals[mobPic];
+      const keys = ['saturation', 'contrast', 'brightness', 'gamma'];
+      for (var i = 0; i < keys.length; i++) {
+        try {
+          await p.setProperty(keys[i], v[i]);
+        } catch (_) {}
+      }
+      try {
+        await p.setProperty(
+            'glsl-shaders', mobPic == 3 ? await _tvShaderPath() : '');
+      } catch (_) {}
+    } catch (_) {}
+  }
+
+  void nextMobPic() {
+    setState(() => mobPic = mobPic >= 3 ? -1 : mobPic + 1);
+    Store.prefs.setInt('mob_pic', mobPic);
+    _mobPicApply();
+    say('Renk: ${mobPic < 0 ? "Orijinal" : tvPicNames[mobPic]}');
+  }
+
   void nextPic() {
     setState(() => pic = (pic + 1) % tvPicNames.length);
     Store.prefs.setInt('tv_pic', pic);
@@ -986,6 +1014,8 @@ class _PlayerState extends State<PlayerScreen> {
         MaterialCustomButton(
             icon: const Icon(Icons.aspect_ratio), onPressed: nextFit),
         MaterialCustomButton(
+            icon: const Icon(Icons.palette), onPressed: nextMobPic),
+        MaterialCustomButton(
             icon: const Icon(Icons.subtitles), onPressed: tracks),
       ],
       bottomButtonBar: [
@@ -999,7 +1029,30 @@ class _PlayerState extends State<PlayerScreen> {
     if (!_fitDone) {
       _fitDone = true;
       Future.microtask(_applyFit);
-      if (!UiX.tv) _tv4k();
+      if (!UiX.tv) {
+        _tv4k();
+        _mobPicApply();
+        if (live) {
+          Future.delayed(const Duration(seconds: 20), () async {
+            if ((player.state.height ?? 0) >= 1500) return;
+            try {
+              final dynamic pp = player.platform;
+              Future<String> q(String key) async {
+                try {
+                  return '${await pp.getProperty(key)}';
+                } catch (_) {
+                  return '?';
+                }
+              }
+
+              final f = await q('container-fps');
+              final d = await q('decoder-frame-drop-count');
+              final o = await q('frame-drop-count');
+              say('Canlı: $f kare/sn, atlanan: kod $d / goruntu $o');
+            } catch (_) {}
+          });
+        }
+      }
     }
     return Scaffold(
       backgroundColor: Colors.black,
