@@ -118,7 +118,7 @@ class _TmdbSheetState extends State<_TmdbSheet> {
                     if (m != null) {
                       return SizedBox(
                           width: double.infinity,
-                          child: FilledButton.icon(
+                          child: _KeBtn(
  autofocus: true,
                               onPressed: () {
                                 final nav = Navigator.of(context);
@@ -140,7 +140,7 @@ class _TmdbSheetState extends State<_TmdbSheet> {
                       const SizedBox(height: 6),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton.tonalIcon(
+                        child: _KeBtn(
  autofocus: true,
                             onPressed: busy ? null : trailer,
                             icon: const Icon(Icons.smart_display),
@@ -464,4 +464,71 @@ class _FocusFrameState extends State<_FocusFrame> {
                         ]
                       : null),
               child: widget.child)));
+}
+
+
+class _KeBtn extends StatefulWidget {
+  final VoidCallback? onPressed;
+  final Widget icon;
+  final Widget label;
+  final bool autofocus;
+  const _KeBtn(
+      {required this.onPressed,
+      required this.icon,
+      required this.label,
+      this.autofocus = false});
+  @override
+  State<_KeBtn> createState() => _KeBtnState();
+}
+
+class _KeBtnState extends State<_KeBtn> {
+  bool f = false;
+  @override
+  Widget build(BuildContext context) => Center(
+      child: InkWell(
+          autofocus: widget.autofocus,
+          onTap: widget.onPressed,
+          focusColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+          onFocusChange: (v) {
+            if (mounted) setState(() => f = v);
+          },
+          child: AnimatedScale(
+              scale: f ? 1.06 : 1,
+              duration: const Duration(milliseconds: 130),
+              child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 28, vertical: 13),
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: f
+                              ? const [Color(0xF03A0A10), Color(0xF0B0121E)]
+                              : const [Color(0xCC0B0B0E), Color(0xCC14141A)]),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(
+                          color:
+                              f ? const Color(0xFFFF5A4D) : Colors.white24,
+                          width: f ? 2.5 : 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Color(f ? 0xCCE50914 : 0x00000000),
+                            blurRadius: f ? 16 : 8,
+                            offset: const Offset(0, 6))
+                      ]),
+                  child: IconTheme(
+                      data: const IconThemeData(color: Colors.white, size: 22),
+                      child: DefaultTextStyle(
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            widget.icon,
+                            const SizedBox(width: 8),
+                            widget.label
+                          ])))))));
 }

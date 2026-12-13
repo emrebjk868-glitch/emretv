@@ -590,6 +590,7 @@ class _PlayerState extends State<PlayerScreen> {
         } catch (_) {}
       }
       await tvApplyPic(player, pic, live);
+      _tv4k();
       if (!live) {
         player.stream.height.listen((h) async {
           if (h == null || h < 1500) return;
@@ -606,6 +607,38 @@ class _PlayerState extends State<PlayerScreen> {
         });
       }
     }
+  }
+
+  bool _copyMode = false;
+
+  // TV: 4K yayinlarda (HDR renk solgunlugu) uyumlu cozucu moduna gec.
+  // Sadece 4K'da devreye girer, diger kanallara dokunmaz.
+  void _tv4k() {
+    player.stream.height.listen((h) async {
+      if (h == null) return;
+      final dynamic p = player.platform;
+      if (p == null) return;
+      try {
+        if (h < 1500) {
+          if (_copyMode) {
+            _copyMode = false;
+            await p.setProperty('hwdec', 'mediacodec,mediacodec-copy');
+          }
+          return;
+        }
+        if (_copyMode) return;
+        var g = '';
+        try {
+          g = '${await p.getProperty('video-params/gamma')}'.toLowerCase();
+        } catch (_) {}
+        if (g == 'bt.1886' || g == 'srgb') return;
+        _copyMode = true;
+        await p.setProperty('hwdec', 'mediacodec-copy');
+        await p.setProperty('tone-mapping', 'bt.2390');
+        await p.setProperty('hdr-compute-peak', 'no');
+        say('4K uyumlu mod ${g.isEmpty ? "" : "($g)"}');
+      } catch (_) {}
+    });
   }
 
   void setSleep(int m) {
