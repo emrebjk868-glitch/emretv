@@ -34,7 +34,7 @@ class _TvLiveState extends State<TvLive> {
     }
     return _pl!;
   }
-  bool get _embLive => Store.prefs.getBool('tv_embed_live') ?? false;
+  bool get _embLive => Store.prefs.getBool('tv_embed_live') ?? true;
   VideoController get controller => _vc ??= VideoController(player,
       configuration: VideoControllerConfiguration(
         enableHardwareAcceleration: true,

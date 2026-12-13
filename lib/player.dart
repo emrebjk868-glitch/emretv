@@ -337,8 +337,8 @@ class _PlayerState extends State<PlayerScreen> {
   bool get _emb =>
       UiX.tv &&
       (live
-          ? (Store.prefs.getBool('tv_embed_live') ?? false)
-          : (Store.prefs.getBool('tv_embed') ?? false));
+          ? (Store.prefs.getBool('tv_embed_live') ?? true)
+          : (Store.prefs.getBool('tv_embed') ?? true));
   late final controller = VideoController(
     player,
     configuration: VideoControllerConfiguration(
