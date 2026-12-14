@@ -21,7 +21,7 @@ class Library {
   }
 
   static String norm(String s) => s
-      .replaceAll(RegExp(r'\(\d{4}\)'), '')
+      .replaceAll(RegExp(r'[\(\[][^\)\]]*[\)\]]'), '')
       .replaceAll('İ', 'i')
       .replaceAll('I', 'i')
       .toLowerCase()
@@ -42,6 +42,11 @@ class Library {
       final n = norm(i.title);
       if (n.isEmpty) continue;
       if (n == a || (b.isNotEmpty && n == b)) return i;
+    }
+    for (final i in l) {
+      final n = norm(i.title);
+      if (i.kind != kind || n.length < 6) continue;
+      if ((a.length > 5 && (n.contains(a) || a.contains(n))) || (b.length > 5 && (n.contains(b) || b.contains(n)))) return i;
     }
     return null;
   }
