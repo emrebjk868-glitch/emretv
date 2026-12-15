@@ -246,9 +246,8 @@ class _TvLiveState extends State<TvLive> {
                 builder: (c, f) => Container(
                     padding: EdgeInsets.all(_s(c, 8)),
                     decoration: BoxDecoration(
-                        color: f ? _red : const Color(0x14FFFFFF),
-                        borderRadius: BorderRadius.circular(10)),
-                    child: Row(children: [
+                        color: f ? null : const Color(0x14FFFFFF), gradient: f ? const LinearGradient(colors: [Color(0xFFFFC48F), Color(0xFFFF8F57)]) : null, borderRadius: BorderRadius.circular(12)),
+ child: Row(children: [
                       SizedBox(
                           width: _s(c, 48),
                           height: _s(c, 48),
@@ -259,7 +258,7 @@ class _TvLiveState extends State<TvLive> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  color: f ? Colors.white : Colors.white,
+                                  color: f ? const Color(0xFF2A0F06) : Colors.white,
                                   fontSize: _s(c, 16)))),
                     ])))),
         const SizedBox(width: 6),
@@ -363,12 +362,7 @@ class _TvLiveState extends State<TvLive> {
                               padding: EdgeInsets.symmetric(
                                   horizontal: 14, vertical: _s(c, 12)),
                               decoration: BoxDecoration(
-                                  color: f
-                                      ? _red
-                                      : on
-                                          ? const Color(0x33E53935)
-                                          : const Color(0x14FFFFFF),
-                                  borderRadius: BorderRadius.circular(10)),
+                                  color: f ? const Color(0xFFE0412E) : null, gradient: (!f && on) ? const LinearGradient(stops: [0.0, 0.02, 0.02, 1.0], colors: [Color(0xFFFF5A44), Color(0xFFFF5A44), Color(0x2EFF5A44), Color(0x2EFF5A44)]) : null, borderRadius: BorderRadius.circular(12)),
                               child: Text(k.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
