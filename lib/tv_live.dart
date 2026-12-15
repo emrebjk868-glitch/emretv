@@ -108,7 +108,7 @@ class _TvLiveState extends State<TvLive> {
 
   Widget _editTile(BuildContext c) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: TvTile(
+      child: TvTile(glowColor: Colors.white, 
           scale: 1.03,
           onTap: _toggleEdit,
           builder: (c, f) => Container(
@@ -239,14 +239,14 @@ class _TvLiveState extends State<TvLive> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
         Expanded(
-            child: TvTile(
+            child: TvTile(glowColor: Colors.white, 
                 scale: 1.03,
                 onTap: () => _ok(it),
                 onFocus: () => _focus(it),
                 builder: (c, f) => Container(
                     padding: EdgeInsets.all(_s(c, 8)),
                     decoration: BoxDecoration(
-                        color: f ? null : const Color(0x14FFFFFF), gradient: f ? const LinearGradient(colors: [Color(0xFFFFC48F), Color(0xFFFF8F57)]) : null, borderRadius: BorderRadius.circular(12)),
+                        color: f ? null : const Color(0x14FFFFFF), gradient: f ? const LinearGradient(colors: [Color(0xFFFFA45E), Color(0xFFFF7F36)]) : null, borderRadius: BorderRadius.circular(12)),
  child: Row(children: [
                       SizedBox(
                           width: _s(c, 48),
@@ -262,7 +262,7 @@ class _TvLiveState extends State<TvLive> {
                                   fontSize: _s(c, 16)))),
                     ])))),
         const SizedBox(width: 6),
-        TvTile(
+        TvTile(glowColor: Colors.white, 
             scale: 1.15,
             onTap: () async {
               await Store.toggle(it);
@@ -297,7 +297,7 @@ class _TvLiveState extends State<TvLive> {
         child: it == null
             ? _msg('Bir kanal seç')
             : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                TvTile(
+                TvTile(glowColor: Colors.white, 
                     scale: 1.04,
                     onTap: () => _ok(it),
                     builder: (c, f) => Container(
@@ -346,7 +346,7 @@ class _TvLiveState extends State<TvLive> {
                   final on = cat?.id == k.id;
                   return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: TvTile(
+                      child: TvTile(glowColor: Colors.white, 
                           scale: 1.03,
                           onTap: () {
                             if (edit) {

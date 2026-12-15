@@ -408,6 +408,7 @@ class TvTile extends StatefulWidget {
   final bool bare;
   final double scale;
   final FocusNode? focusNode;
+  final Color? glowColor;
   const TvTile(
       {super.key,
       this.bare = false,
@@ -417,7 +418,7 @@ class TvTile extends StatefulWidget {
       this.onFocus,
       this.autofocus = false,
       this.onLong,
-      this.scale = 1.08});
+      this.scale = 1.08, this.glowColor});
   @override
   State<TvTile> createState() => _TvTileState();
 }
@@ -467,7 +468,7 @@ class _TvTileState extends State<TvTile> {
             child: AnimatedScale(
                 scale: f ? widget.scale : 1,
                 duration: const Duration(milliseconds: 130),
-                child: Container(decoration: widget.bare ? null : BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? _glow : Colors.transparent, width: f ? 2.5 : 0), boxShadow: f ? const [BoxShadow(color: Color(0x99E53935), blurRadius: 14, spreadRadius: 1)] : null), child: widget.builder(context, f))))),
+                child: Container(decoration: widget.bare ? null : BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f ? _glow : Colors.transparent, width: f ? 2.5 : 0), boxShadow: f ? (widget.glowColor == null ? const [BoxShadow(color: Color(0x99E53935), blurRadius: 14, spreadRadius: 1)] : [BoxShadow(color: widget.glowColor!.withOpacity(0.6), blurRadius: 16, spreadRadius: 1), BoxShadow(color: widget.glowColor!.withOpacity(0.28), blurRadius: 40, spreadRadius: 4)]) : null), child: widget.builder(context, f))))),
       );
 }
 
