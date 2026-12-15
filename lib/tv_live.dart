@@ -439,7 +439,7 @@ class _TvFullState extends State<_TvFull> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     hs = widget.o.player.stream.height.listen((h) {
       if (!mounted || h == null || h <= 0) return;
-      setState(() => quality = h >= 2100 ? '4K' : '${h}p');
+      setState(() => quality = (widget.o.player.state.width ?? 0) > 0 ? '${widget.o.player.state.width}x$h' : '${h}p');
     });
     _flash();
   }

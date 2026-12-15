@@ -536,7 +536,7 @@ class _PlayerState extends State<PlayerScreen> {
       if (shown || h == null || h <= 0 || !mounted) return;
       shown = true;
       setState(() {
-        quality = h >= 2100 ? '4K' : '${h}p';
+        quality = (player.state.width ?? 0) > 0 ? '${player.state.width}x$h' : '${h}p';
         showQuality = true;
       });
       qualityTimer = Timer(const Duration(seconds: 3), () {
