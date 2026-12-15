@@ -395,10 +395,27 @@ class _DetailState extends State<DetailScreen> {
       widget.item.kind == Kind.series && widget.item.added == -1;
   bool get series => widget.item.kind == Kind.series && !episode;
   late final Future<Map<String, String>> info = episode
-      ? Future.value(<String, String>{})
+      ? _epInfo()
       : widget.x.info(widget.item);
   late final Future<Map<String, List<Item>>> seasons =
       series ? widget.x.episodes(widget.item.id) : Future.value({});
+
+  Future<Map<String, String>> _epInfo() async {
+    try {
+      final k = await Store.tmdbKey();
+      if (k == null || k.isEmpty) return {};
+      final name = widget.item.title
+          .split(RegExp(r'\s*[-–]?\s*S\d{1,2}\s*E\d{1,3}', caseSensitive: false))
+          .first
+          .trim();
+      if (name.isEmpty) return {};
+      final r = await Tmdb(k).search(name);
+      for (final t in r) {
+        if (t.overview.trim().isNotEmpty) return {'plot': t.overview.trim()};
+      }
+    } catch (_) {}
+    return {};
+  }
 
   Future<void> play(Item i, {bool restart = false}) async {
     if (restart) Store.setPosition(i, 0);

@@ -195,13 +195,20 @@ class _TvLiveState extends State<TvLive> {
     p.open(Media(widget.d.x.url(it)));
   }
 
+  void _ok(Item it) {
+    if (playing?.key == it.key) {
+      _full(it);
+    } else {
+      setState(() => sel = it);
+      _play(it);
+    }
+  }
+
   // Kanal uzerine gelince 0.7 sn sonra onizlemeyi baslat
   void _focus(Item it) {
     setState(() => sel = it);
     pt?.cancel();
-    pt = Timer(const Duration(milliseconds: 700), () {
-      if (mounted && sel?.key == it.key && playing?.key != it.key) _play(it);
-    });
+    
   }
 
   // Tam ekranda kanal degistir: dir=1 sonraki, dir=-1 onceki
@@ -234,7 +241,7 @@ class _TvLiveState extends State<TvLive> {
         Expanded(
             child: TvTile(
                 scale: 1.03,
-                onTap: () => _full(it),
+                onTap: () => _ok(it),
                 onFocus: () => _focus(it),
                 builder: (c, f) => Container(
                     padding: EdgeInsets.all(_s(c, 8)),
@@ -293,7 +300,7 @@ class _TvLiveState extends State<TvLive> {
             : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 TvTile(
                     scale: 1.04,
-                    onTap: () => _full(it),
+                    onTap: () => _ok(it),
                     builder: (c, f) => Container(
                         decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
