@@ -755,6 +755,30 @@ class _PlayerState extends State<PlayerScreen> {
     Store.setPosition(widget.item, total > 0 && p > total * 0.95 ? 0 : p, total);
   }
 
+  bool _trIcerik() {
+    final t =
+        '${widget.item.name} ${widget.item.title} ${widget.seriesTitle ?? ''}';
+    return RegExp(r'[ğĞıİşŞ]|türk|yerli', caseSensitive: false).hasMatch(t);
+  }
+
+  Future<bool> _altyaziSor() async {
+    if (!mounted || closed) return false;
+    final r = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+                title: const Text('Altyazı indirilsin mi?'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: const Text('Evet')),
+                  TextButton(
+                      autofocus: true,
+                      onPressed: () => Navigator.pop(c, false),
+                      child: const Text('Hayır')),
+                ]));
+    return r == true;
+  }
+
   Future<void> autoSub([bool force = false]) async {
     try {
       if (!force) {
@@ -763,6 +787,8 @@ class _PlayerState extends State<PlayerScreen> {
         await Future.delayed(const Duration(seconds: 4));
         if (closed || !mounted) return;
         if (player.state.tracks.subtitle.length > 2) return;
+        if (_trIcerik()) return;
+        if (!await _altyaziSor()) return;
       }
       if ((Subs.key ?? '').isEmpty) {
         if (force) say('Önce Subdl anahtarını gir');
@@ -817,7 +843,7 @@ class _PlayerState extends State<PlayerScreen> {
           setState(() => _inPip = c.arguments == true);
         }
       });
-      _pipCh.invokeMethod('arm', true).catchError((_) {});
+      if (!UiX.tv) _pipCh.invokeMethod('arm', true).catchError((_) {});
     } catch (_) {}
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setPreferredOrientations([
