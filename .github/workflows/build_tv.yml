@@ -29,6 +29,34 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
       - run: flutter pub get
       - run: python3 tools/pin_by_date.py 2024-12-01
+      - name: Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'GRADLE_EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def rewriteRepos = { RepositoryHandler repos ->
+            repos.all { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                def u = repo.url.toString()
+                if (u.contains('repo.maven.apache.org/maven2') || u.contains('repo1.maven.org/maven2')) {
+                  repo.setUrl(mirrorUrl)
+                }
+              }
+            }
+          }
+          gradle.beforeSettings { settings ->
+            rewriteRepos(settings.buildscript.repositories)
+            rewriteRepos(settings.pluginManagement.repositories)
+          }
+          gradle.settingsEvaluated { settings ->
+            rewriteRepos(settings.dependencyResolutionManagement.repositories)
+            rewriteRepos(settings.pluginManagement.repositories)
+          }
+          gradle.allprojects { proj ->
+            rewriteRepos(proj.buildscript.repositories)
+            rewriteRepos(proj.repositories)
+          }
+          GRADLE_EOF
       - run: flutter build apk --release -t lib/main_tv.dart --dart-define=XT_SERVER=${{ secrets.XT_SERVER }} --dart-define=XT_USER=${{ secrets.XT_USER }} --dart-define=XT_PASS=${{ secrets.XT_PASS }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }} --dart-define=GROQ_KEY=${{ secrets.GROQ_KEY }} --dart-define=TMDB_KEY=$TMDB_KEY --dart-define=GROQ_KEY=$GROQ_KEY
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
