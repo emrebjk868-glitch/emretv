@@ -331,6 +331,8 @@ class _TvLiveState extends State<TvLive> {
               ]));
   }
 
+  String? _focusCat;
+
   @override
   Widget build(BuildContext context) => Padding(
       padding: EdgeInsets.fromLTRB(
@@ -343,7 +345,7 @@ class _TvLiveState extends State<TvLive> {
                 itemBuilder: (c, i) {
                   if (i == shownCats.length) return _editTile(c);
                   final k = shownCats[i];
-                  final on = cat?.id == k.id;
+                  final on = (_focusCat ?? cat?.id) == k.id;
                   return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TvTile(glowColor: Colors.white, 
@@ -352,17 +354,17 @@ class _TvLiveState extends State<TvLive> {
                             if (edit) {
                               _hideToggle(k);
                             } else {
-                              _pick(k, now: true);
+                              setState(() => _focusCat = k.id); _pick(k, now: true);
                             }
                           },
                           onFocus: () {
-                            if (!edit) _pick(k);
-                          },
+ if (!edit) { setState(() => _focusCat = k.id); _pick(k); }
+ },
                           builder: (c, f) => Container(
                               padding: EdgeInsets.symmetric(
                                   horizontal: 14, vertical: _s(c, 12)),
                               decoration: BoxDecoration(
-                                  color: f ? const Color(0xFFE0412E) : null, gradient: (!f && on) ? const LinearGradient(stops: [0.0, 0.02, 0.02, 1.0], colors: [Color(0xFFFF5A44), Color(0xFFFF5A44), Color(0x2EFF5A44), Color(0x2EFF5A44)]) : null, borderRadius: BorderRadius.circular(12)),
+                                  color: f ? const Color(0xFFE0412E) : null, gradient: (!f && on) ? const LinearGradient(stops: [0.0, 0.02, 0.02, 1.0], colors: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x26FFFFFF), Color(0x26FFFFFF)]) : null, borderRadius: BorderRadius.circular(12)),
                               child: Text(k.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
